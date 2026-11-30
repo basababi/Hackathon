@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { evaluateReading } from './color-reading.js';
 import { openDialog, photoFields, photoReader } from './workflows.js';
 
 function inputStep() {
@@ -155,6 +156,46 @@ const demoCases = {
   },
 };
 
+const demoSampleNames = {
+  pTest: 'P сорьцын талбар', pLow: 'P лавлах · бага', pMedium: 'P лавлах · дунд', pHigh: 'P лавлах · өндөр',
+  nTest: 'N сорьцын талбар', nLow: 'N лавлах · бага', nMedium: 'N лавлах · дунд', nHigh: 'N лавлах · өндөр',
+  phTest: 'pH сорьцын талбар', phLow: 'pH лавлах · бага', phMedium: 'pH лавлах · дунд', phHigh: 'pH лавлах · өндөр',
+};
+const demoAnalytes = [
+  { key: 'phosphate', name: 'Фосфат (P)', points: ['pTest', 'pLow', 'pMedium', 'pHigh'] },
+  { key: 'nitrate', name: 'Нитрат (N)', points: ['nTest', 'nLow', 'nMedium', 'nHigh'] },
+  { key: 'ph', name: 'pH', points: ['phTest', 'phLow', 'phMedium', 'phHigh'] },
+];
+const demoLevels = { low: 'Бага өнгөтэй ойролцоо', medium: 'Дунд өнгөтэй ойролцоо', high: 'Өндөр өнгөтэй ойролцоо', unread: 'Өнгийг ялгаж чадсангүй' };
+
+function evaluatePadDemo(samples) {
+  const results = demoAnalytes.map(({ key, name, points: [test, low, medium, high] }) => ({
+    key,
+    name,
+    color: '#' + samples[test].rgb.map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase(),
+    ...evaluateReading({ test: samples[test], low: samples[low], medium: samples[medium], high: samples[high] }),
+  }));
+  const uncertain = results.some(result => result.issue);
+  return {
+    status: 'unread',
+    issue: uncertain ? 'ambiguous' : null,
+    results,
+    message: uncertain
+      ? 'Зарим талбарын өнгө тодорхойгүй байна. Тэмдэглэгээг өнгөт талбарын төвд шилжүүлж дахин унших эсвэл гараар сонгоно уу.'
+      : 'Өнгүүдийг энэ зурагт байгаа зохиомол лавлахтай харьцууллаа. Энэ нь бодит хөрсний хэмжилт биш.',
+  };
+}
+
+function demoScanMarkup(result) {
+  return `<div class="pad-demo-scan-banner">Зураг дахь зохиомол лавлахтай өнгө харьцуулсан жишээ · mg/L утга биш</div>
+    <div class="pad-demo-scan-rows">${result.results.map(row => `
+      <article class="pad-demo-scan-row" data-level="${row.status}">
+        <span class="pad-demo-color" style="--pad-demo-color:${row.color}" aria-label="Уншсан жишээ өнгө ${row.color}"></span>
+        <div><strong>${row.name}</strong><small>${demoLevels[row.status]}</small><small>${row.issue ? row.message : 'Зургийн жишээ карттай харьцуулсан'}</small></div>
+      </article>`).join('')}</div>
+    <p class="pad-demo-footnote">Жишээ картын ангиллыг бордооны зөвлөгөө, хөрсний бодит үнэлгээ гэж ойлгож болохгүй.</p>`;
+}
+
 function demoCaseMarkup(key) {
   const sample = demoCases[key] || demoCases.good;
   return `<div class="pad-demo-case">
@@ -172,14 +213,20 @@ function demoCaseMarkup(key) {
 export function openHouseholdPadDemo() {
   const body = `<aside class="pad-demo-notice" aria-label="Жишээ өгөгдлийн анхааруулга">
       <strong>ЖИШЭЭ ӨГӨГДӨЛ · БОДИТ ХӨРСНИЙ ХЭМЖИЛТ БИШ</strong>
-      <p>Өнгө, хазайлт, утгууд нь зохиомол жишээ. Энэ цонх камерын зураг уншихгүй, бодит зөвлөгөө гаргахгүй, өрхийн бүртгэлд хадгалахгүй.</p>
+      <p>Өнгөний картын өнгө, утгууд зохиомол. Энд зураг дээрх өнгийг жишээ карттай харьцуулна; бодит агууламж, зөвлөгөө гаргахгүй, өрхийн бүртгэлд хадгалахгүй.</p>
     </aside>
-    <label class="pad-demo-select"><span>Жишээ тохиолдол</span><select data-pad-demo-case>
-      <option value="good">А · Зөв гэрэлтүүлэг</option>
-      <option value="lighting">Б · Муу гэрэлтүүлэг</option>
-      <option value="outside">В · Хүрээнээс гадуур</option>
-    </select></label>
-    <section data-pad-demo-results aria-live="polite">${demoCaseMarkup('good')}</section>
+    <p class="pad-demo-instruction">Зургаа оруулаад доорх 12 цэгийг дарааллаар тэмдэглэнэ: P сорьц ба P-ийн бага/дунд/өндөр лавлах, дараа нь N, pH.</p>
+    ${photoFields}
+    <section class="pad-demo-scan-output" data-pad-demo-scan-output aria-live="polite" hidden></section>
+    <details class="pad-demo-presets"><summary>Баримтад өгсөн бэлэн жишээ тохиолдлууд</summary>
+      <label class="pad-demo-select"><span>Жишээ тохиолдол</span><select data-pad-demo-case>
+        <option value="good">А · Зөв гэрэлтүүлэг</option>
+        <option value="lighting">Б · Муу гэрэлтүүлэг</option>
+        <option value="outside">В · Хүрээнээс гадуур</option>
+      </select></label>
+      <section data-pad-demo-results aria-live="polite">${demoCaseMarkup('good')}</section>
+      <p class="pad-demo-footnote">Эдгээр мөр нь зургийн уншилт биш, баримтад оруулсан зохиомол үр дүн юм.</p>
+    </details>
     <p class="pad-demo-footnote">Эдгээр зохиомол жишээг бодит PAD-ийн калибровк, бордооны зөвлөгөө, хөрсний үнэлгээнд ашиглаж болохгүй.</p>`;
   const { dialog, form } = openDialog(
     'PAD уншилтын жишээ демо',
@@ -188,6 +235,15 @@ export function openHouseholdPadDemo() {
     body,
     '<button class="wf-btn" type="button" data-wf="cancel">Хаах</button>',
   );
+  dialog.classList.add('hs-dialog', 'pad-demo-dialog');
+  const panel = form.querySelector('[data-wf="photoPanel"]');
+  panel.querySelector('.wf-empty strong').textContent = 'Зохиомол өнгөний картын зургийг оруулна уу';
+  panel.querySelector('.wf-empty p').textContent = 'Зурагт P, N, pH-ийн сорьцын талбар болон тухайн мөр бүрийн бага, дунд, өндөр өнгөний лавлах бүтнээрээ харагдсан байх хэрэгтэй.';
+  const scanOutput = form.querySelector('[data-pad-demo-scan-output]');
+  photoReader(dialog, () => { scanOutput.hidden = true; }, result => {
+    scanOutput.innerHTML = demoScanMarkup(result);
+    scanOutput.hidden = false;
+  }, { sampleNames: demoSampleNames, evaluate: evaluatePadDemo });
   form.querySelector('[data-pad-demo-case]').addEventListener('change', (event) => {
     form.querySelector('[data-pad-demo-results]').innerHTML = demoCaseMarkup(event.target.value);
   });

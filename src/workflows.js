@@ -90,14 +90,16 @@ export const photoFields = `<section data-wf="photoPanel" class="wf-photo-panel"
   <p data-wf="photoMessage" class="wf-tip" role="status" hidden></p>
   </section>`;
 
-export function photoReader(dialog, invalidate, onResult = () => {}) {
+export function photoReader(dialog, invalidate, onResult = () => {}, options = {}) {
   const video = el(dialog, 'video');
   const preview = el(dialog, 'preview');
   const raw = document.createElement('canvas');
   const ctx = raw.getContext('2d', { willReadFrequently: true });
   const view = preview.getContext('2d');
   const samples = {};
-  const keys = Object.keys(sampleNames);
+  const names = options.sampleNames || sampleNames;
+  const evaluate = options.evaluate || evaluateReading;
+  const keys = Object.keys(names);
   const buttons = {};
   let active = 'test', method = '', stream, revision = 0, cursor = { x: 0, y: 0 }, keyboard = false;
   const message = (content) => {
@@ -127,7 +129,7 @@ export function photoReader(dialog, invalidate, onResult = () => {}) {
       view.strokeStyle = '#fff'; view.lineWidth = Math.max(1, size * 0.17); view.stroke();
       view.font = `bold ${Math.max(10, size * 1.3)}px sans-serif`;
       view.textBaseline = 'bottom'; view.textAlign = 'left';
-      const label = sampleNames[key];
+      const label = names[key];
       view.lineWidth = Math.max(2, size * 0.25); view.strokeStyle = '#20352d';
       view.strokeText(label, point.x + size, point.y - size / 2);
       view.fillStyle = '#fff'; view.fillText(label, point.x + size, point.y - size / 2);
@@ -143,15 +145,15 @@ export function photoReader(dialog, invalidate, onResult = () => {}) {
       const button = buttons[key];
       button.setAttribute('aria-pressed', String(key === active));
       button.firstElementChild.style.backgroundColor = samples[key] ? hex(samples[key].rgb) : '';
-      button.title = samples[key] ? `${sampleNames[key]} ${hex(samples[key].rgb)}` : sampleNames[key];
+      button.title = samples[key] ? `${names[key]} ${hex(samples[key].rgb)}` : names[key];
     }
-    el(dialog, 'instruction').textContent = active ? `Зургаас «${sampleNames[active]}» хэсгийн голд дарна уу.` : 'Өнгөний цэгийг засах бол доорх нэрийг сонгоно уу.';
+    el(dialog, 'instruction').textContent = active ? `Зургаас «${names[active]}» хэсгийн голд дарна уу.` : 'Өнгөний цэгийг засах бол доорх нэрийг сонгоно уу.';
     draw();
   }
   for (const key of keys) {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'wf-swatch';
-    button.innerHTML = `<i aria-hidden="true"></i>${sampleNames[key]}`;
+     button.innerHTML = `<i aria-hidden="true"></i>${names[key]}`;
     button.onclick = () => { active = key; refresh(); };
     el(dialog, 'swatches').append(button); buttons[key] = button;
   }
@@ -161,9 +163,9 @@ export function photoReader(dialog, invalidate, onResult = () => {}) {
     active = keys.find(key => !samples[key]) || '';
     invalidate(); refresh();
     if (!active) {
-      const result = evaluateReading(samples);
+      const result = evaluate(samples);
       onResult(result);
-      message(result.issue ? 'Тодорхойгүй. ' + result.message : `Хамгийн ойролцоо лавлах өнгө — ${levels[result.status]}. Иж бүрдлийн заавартай тулгаж, түвшнийг доор баталгаажуулна уу.`);
+      message(result.message || (result.issue ? 'Тодорхойгүй. Дахин зураг авна уу.' : `Хамгийн ойролцоо лавлах өнгө — ${levels[result.status]}. Иж бүрдлийн заавартай тулгаж, түвшнийг доор баталгаажуулна уу.`));
     }
   }
   preview.addEventListener('click', event => {
@@ -238,8 +240,8 @@ export function photoReader(dialog, invalidate, onResult = () => {}) {
   dialog.addEventListener('close', stopCamera, { once: true });
   return { stopCamera, getReading() {
     if (stream || !method || !keys.every(key => samples[key])) return null;
-    const values = keys.map(key => `${sampleNames[key]} ${hex(samples[key].rgb)}`).join(', ');
-    const result = evaluateReading(samples);
+    const values = keys.map(key => `${names[key]} ${hex(samples[key].rgb)}`).join(', ');
+    const result = evaluate(samples);
     return { method, status: result.status, issue: result.issue, note: `${values}. Зургийн үнэлгээ — ${levels[result.status]}. ${result.message}`.trim() };
   } };
 }
