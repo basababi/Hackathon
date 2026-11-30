@@ -193,6 +193,57 @@ test("condition and tests keep human-entered observations and never mark an inco
   assert.equal(householdSummary(state, now).status, "high");
 });
 
+test("soil PAD readings preserve all three measurements and reject values outside published ranges", () => {
+  const pad = {
+    type: "test",
+    id: "pad",
+    method: "camera",
+    status: "unread",
+    kit: "Хөрсний цаасан иж бүрдэл",
+    readings: { phosphate: 12.5, nitrate: 45, ph: 6.8 },
+  };
+  const state = apply(emptyHome(), pad);
+  assert.deepEqual(state.events[0].readings, pad.readings);
+  assert.equal(state.events[0].kit, pad.kit);
+  assert.strictEqual(apply(state, pad), state);
+  assert.throws(
+    () =>
+      apply(state, {
+        ...pad,
+        id: "bad-phosphate",
+        readings: { phosphate: 23, nitrate: 45, ph: 6.8 },
+      }),
+    { code: "RANGE" },
+  );
+  assert.throws(
+    () =>
+      apply(state, {
+        ...pad,
+        id: "bad-nitrate",
+        readings: { phosphate: 12.5, nitrate: 9, ph: 6.8 },
+      }),
+    { code: "RANGE" },
+  );
+  assert.throws(
+    () =>
+      apply(state, {
+        ...pad,
+        id: "bad-ph",
+        readings: { phosphate: 12.5, nitrate: 45, ph: 9 },
+      }),
+    { code: "RANGE" },
+  );
+  assert.throws(
+    () =>
+      apply(state, {
+        ...pad,
+        id: "missing-reading",
+        readings: { phosphate: 12.5, nitrate: 45 },
+      }),
+    { code: "INPUT" },
+  );
+});
+
 test("emptying history uses only real service dates; backfilled observations stay in calendar order", () => {
   let state = emptyHome();
   const note = { type: "emptying", id: "current", date: "2026-11-23" };

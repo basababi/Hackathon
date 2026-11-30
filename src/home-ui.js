@@ -69,9 +69,12 @@ function planCard(state, summary, full = false) {
 
 function testCard(summary) {
   const last = summary.lastTest;
+  const readings = last?.readings
+    ? `Ханд · фосфат ${amounts.format(last.readings.phosphate)} mg/L · нитрат ${amounts.format(last.readings.nitrate)} mg/L · pH ${amounts.format(last.readings.ph)}`
+    : null;
   return `<section class="hh-card hh-test-card">${minititle('scan','Хашааны хөрсөө шалгах')}
-    <p>${last ? `Сүүлийн дүн <strong>${levels[last.status]}</strong> · ${dateOf(last.date)}` : 'Тестийн тууз, өнгөний картыг хамтад нь зураг авна.'}</p>
-    ${button('scan','Тест шалгах','camera','soft')}</section>`;
+    <p>${last ? (readings || `Сүүлийн дүн <strong>${levels[last.status]}</strong>`) + ` · ${dateOf(last.date)}` : 'Иж бүрдлийн заавраар сорьц бэлтгээд, уншилтыг өнгөний лавлахаас гараар оруулна. Зургаас утга автоматаар танихгүй.'}</p>
+    <div class="hh-card-actions">${button('scan','Тест шалгах','camera','soft')}${button('pad-demo','Жишээ уншилт','info')}</div></section>`;
 }
 
 function inventoryCard(state, summary) {
@@ -119,7 +122,9 @@ function suppliesView(state, summary) {
 
 function describeEvent(event) {
   switch (event.type) {
-    case 'test': return `Тестийн дүн · ${levels[event.status]}`;
+    case 'test': return event.readings
+      ? `Ханд · фосфат ${amounts.format(event.readings.phosphate)} mg/L · нитрат ${amounts.format(event.readings.nitrate)} mg/L · pH ${amounts.format(event.readings.ph)}`
+      : `Тестийн дүн · ${levels[event.status]}`;
     case 'condition': return `Үнэр ${smells[event.smell].toLowerCase()} · Дүүрэлт ${fills[event.fill].toLowerCase()}`;
     case 'use': return `${esc(event.product)} · ${quantity(event.dose,event.unit)}`;
     case 'stock': return `${esc(event.product)} · ${quantity(event.amount,event.unit)}${event.supplier ? ' · '+esc(event.supplier) : ''}`;
@@ -174,7 +179,7 @@ function planForm(state, summary) {
     ${field('Одоо байгаа нийт нөөц',`<input type="number" name="stock" min="0" step="any" inputmode="decimal" value="${state.stock}" required>`)}`;
 }
 
-export function mountHousehold(root, {onTest, onExit, onReport}) {
+export function mountHousehold(root, {onTest, onPadDemo, onExit, onReport}) {
   let active = true, page = 'house', state, filter = 'all', limit = 20, openDialog, saving = false, feedback = '';
   let stamp = '', dateTimer;
   const host = document.createElement('div');
@@ -300,6 +305,10 @@ export function mountHousehold(root, {onTest, onExit, onReport}) {
     }
     try {
       if(action==='report') { await onReport?.(); }
+      else if(action==='pad-demo') {
+        const d=onPadDemo?.();
+        if (d instanceof HTMLDialogElement) {openDialog=d;d.addEventListener('close',()=>{if(openDialog===d)openDialog=null;},{once:true});}
+      }
       else if(action==='scan') {
         const id=crypto.randomUUID();
         const d=onTest({onSave:entry=>save({type:'test',...entry,id:entry.id || id},'Тестийн дүнг хадгаллаа.')});

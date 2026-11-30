@@ -88,17 +88,21 @@ const commandFields = {
   use: ["planId", "due"],
   stock: ["planId", "amount", "supplier"],
   condition: ["smell", "fill"],
-  test: ["status", "method", "note", "kit"],
+  test: ["status", "method", "note", "kit", "readings"],
   emptying: ["date"],
 };
 
 function retryMatches(event, command, now) {
   if (event.type !== command.type) return false;
   for (const key of commandFields[event.type]) {
+    if (event.type === "test" && key === "readings") continue;
     if (command[key] === undefined) continue;
     const value =
       typeof command[key] === "string" ? command[key].trim() : command[key];
     if (event[key] !== value) return false;
+  }
+  if (event.type === "test" && command.readings !== undefined) {
+    if (JSON.stringify(event.readings) !== JSON.stringify(command.readings)) return false;
   }
   if (event.type === "test" && command.date !== undefined) {
     const measured = observedDate(command.date, now);
@@ -241,11 +245,45 @@ export function applyHomeCommand(state, command, now = new Date()) {
       if (!levels.has(command.status) || !methods.has(command.method)) {
         throw error("INPUT", "Тестийн үр дүн болон уншсан аргыг шалгана уу.");
       }
+      let readings = null;
+      if (command.readings !== undefined) {
+        if (
+          !command.readings ||
+          typeof command.readings !== "object" ||
+          Object.keys(command.readings).length !== 3 ||
+          !["phosphate", "nitrate", "ph"].every((key) =>
+            Object.hasOwn(command.readings, key),
+          )
+        ) {
+          throw error("INPUT", "Фосфат, нитрат, pH-ийн гурван уншилтыг бүрэн оруулна уу.");
+        }
+        const phosphate = Number(command.readings.phosphate);
+        const nitrate = Number(command.readings.nitrate);
+        const ph = Number(command.readings.ph);
+        if (
+          !Number.isFinite(phosphate) ||
+          !Number.isFinite(nitrate) ||
+          !Number.isFinite(ph) ||
+          phosphate < 1 ||
+          phosphate > 22.5 ||
+          nitrate < 10 ||
+          nitrate > 100 ||
+          ph < 5 ||
+          ph > 8.5
+        ) {
+          throw error(
+            "RANGE",
+            "Фосфат 1–22.5 mg/L, нитрат 10–100 mg/L, pH 5.0–8.5 хүрээнд оруулна уу.",
+          );
+        }
+        readings = { phosphate, nitrate, ph };
+      }
       Object.assign(entry, observedDate(command.date, now), {
         status: command.status,
         method: command.method,
         note: cleanText(command.note, 1600, false),
         kit: cleanText(command.kit, 100, false),
+        ...(readings ? { readings } : {}),
       });
       break;
     }
