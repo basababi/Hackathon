@@ -357,16 +357,44 @@ export function openHouseholdBioScanDemo() {
         output.hidden = false;
         return;
       }
-      output.innerHTML = `<div class="bioscan-demo-result">
-        <div class="bioscan-demo-result-head"><span>ЖИШЭЭ АНГИЛАЛ · УЛААН</span><strong>Өндөр эрсдэлийн demo кейс</strong><small>Уншсан зүйл: BioScan demo карт · preset сценар</small></div>
-        <section><h3>Дараагийн алхам</h3><ol>
-          <li>Бодит дүн гаргахын тулд BioScan-ийн баталгаажсан иж бүрдэл, сорьц авах протокол бэлэн байх шаардлагатай.</li>
-          <li>Өнгөний босгыг лабораторийн коли-титрийн дүнтэй баталгаажуулсны дараа л бодит бохирдлын ангилал өгнө.</li>
-          <li>BioHeal-ийн тунг demo картаар тогтоохгүй; зөвхөн баталгаажсан бүтээгдэхүүний шошго, зааврыг дагана.</li>
-          <li>Demo-д нэг картаар нэг жишээ кейс харуулна. Бодит сорьцод хэрэглэх картын тоог баталгаажсан сорьц авах протоколоор тогтооно.</li>
-        </ol></section>
-        <p class="bioscan-demo-disclaimer">Энэ нь картаас хэмжсэн нянгийн тоо биш. Зөвхөн нэг demo картыг таньж, урьдчилан тохируулсан жишээ үр дүн харуулж байна. Demo-г өрхийн бодит бүртгэлд хадгалахгүй.</p>
-      </div>`;
+      const scanTime = new Date().toLocaleString('mn-MN', { dateStyle: 'medium', timeStyle: 'short' });
+      output.innerHTML = `<article class="bioscan-demo-result" data-level="high">
+        <header class="bioscan-report-head">
+          <div><span class="bioscan-report-kicker">BIOSCAN · ЖИШЭЭ КЕЙС B-01</span><h3>Өндөр эрсдэлийн ангилал</h3><p>Төслийн загварын улаан ангиллыг харуулж байна.</p></div>
+          <span class="bioscan-risk-chip">УЛААН · DEMO</span>
+        </header>
+        <div class="bioscan-report-meta">
+          <div><span>Зургийн танилт</span><strong>Амжилттай</strong></div>
+          <div><span>Картын тоо</span><strong>1 · 1 жишээ кейс</strong></div>
+          <div><span>Нянгийн тоо</span><strong>Хэмжээгүй</strong></div>
+          <div><span>Зураг уншуулсан</span><strong>${scanTime}</strong></div>
+        </div>
+        <section class="bioscan-action-priority">
+          <span class="bioscan-section-label">Хэрэв бодит сорьц улаан ангилалтай гарвал</span>
+          <h4>Одоо хийх аюулгүй алхмууд</h4>
+          <ol>
+            <li><strong>Өртөлтийг багасга.</strong> Сэжигтэй хөрстэй шууд хүрэлцэхгүй, тухайн хэсэгт гутал өмс. Сорьцтой ажиллахдаа иж бүрдлийн хамгаалах зааврыг мөрдөж, боломжтой бол ус нэвтрэхгүй бээлий хэрэглээд гараа савантай усаар угаа.</li>
+            <li><strong>Үр дүнг баталгаажуул.</strong> Шинэ сорьцыг төслийн төлөвлөсөн коли-титрийн лабораторийн аргатай тулгуул. Нэг өнгөт уншилтаар талбайг “цэвэр” эсвэл “бохир” гэж эцэслэн дүгнэхгүй.</li>
+            <li><strong>BioHeal-ийг баталгаагүй тунгаар бүү хэрэглэ.</strong> Аюулгүй байдал, үр нөлөө болон зөвшөөрөгдсөн шошго батлагдсан үед л ахуйн хэрэглэх заавар гаргана.</li>
+          </ol>
+        </section>
+        <section class="bioscan-pilot-plan">
+          <div class="bioscan-pilot-heading"><div><span class="bioscan-section-label">Төслийн туршилтын санал</span><h4>BioHeal-ийн тунг хэрхэн харуулах вэ?</h4></div><strong>1–2 шахмал / 7 хоног</strong></div>
+          <p>Энэ тоо төслийн баримтад пилотын санал байдлаар орсон; баталгаажсан хэрэглэгчийн тун биш. Пилотод зөвхөн удирдагч, лабораторийн баталсан протоколоор хэрэглэнэ.</p>
+        </section>
+        <section class="bioscan-monitoring-plan">
+          <span class="bioscan-section-label">Пилотын хяналтын мөчлөг</span>
+          <div class="bioscan-timeline"><span>Суурь хэмжилт</span><i aria-hidden="true"></i><span>Сар бүр</span><i aria-hidden="true"></i><span>Төгсгөлийн хэмжилт</span></div>
+          <p>Нэг ижил сорьц авах зааврыг баримталж, өнгөний үр дүнг лабораторийн дүнтэй тулган тэмдэглэнэ. Төслийн баримтад энэ давтамж пилотын төлөвлөгөө гэж дурдсан.</p>
+        </section>
+        <details class="bioscan-evidence">
+          <summary>Энэ зөвлөмжийн үндэслэл ба хязгаар</summary>
+          <p>BioScan-ийн улаан/шар/ногоон босгыг лабораторийн коли-титртэй тулгах ажил төслийн дараагийн шатанд төлөвлөгдсөн. Баримтад ≥60 хос дээж дээр ≥80% тохирол нь зорилт гэж бичсэн; одоогоор баталгаажсан үзүүлэлт биш.</p>
+          <p>Өрх бүрт хэдэн бодит PAD хэрэглэхийг төслийн материал тогтоогоогүй. Нэг demo карт нь зөвхөн нэг preset кейсийг үзүүлнэ; хашааг бүхэлд нь төлөөлөх сорьцын тоо биш.</p>
+          <nav aria-label="Ариун цэврийн аюулгүй ажиллагааны эх сурвалж"><a href="https://www.cdc.gov/sth/about/index.html" target="_blank" rel="noopener">CDC · бохирдсон хөрстэй харьцах</a><a href="https://www.cdc.gov/global-water-sanitation-hygiene/about/workers_handlingwaste.html" target="_blank" rel="noopener">CDC · хүний хаягдалтай ажиллах</a></nav>
+        </details>
+        <p class="bioscan-demo-disclaimer"><strong>Demo гэдгийг анхаар:</strong> апп дөрвөн булангийн тэмдгээр картыг таньж, урьдчилан тохируулсан кейс харуулсан. Картын өнгөнөөс нян, коли-титр эсвэл бодит бохирдлын түвшин хэмжээгүй. Энэ үр дүн өрхийн бүртгэлд хадгалагдахгүй.</p>
+      </article>`;
       output.hidden = false;
     };
     image.onerror = () => {
