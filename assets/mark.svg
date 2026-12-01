@@ -1,8 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44" fill="none">
-  <rect width="44" height="44" rx="12" fill="#DCE8CA"/>
-  <path d="M22 23.5V14" stroke="#173D32" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M21.4 19.5c-4.1-4.3-8.1-4.5-10.2-3.3.6 4.5 4.4 7 10.8 7.1M22.6 17.5c4.1-4.9 8.1-5.5 10.4-4 .1 4.4-3.8 7.8-10.8 8.2" stroke="#173D32" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M6.5 26.2c4.8-2.5 9.2-2.5 14-.2 4.7 2.3 10.6 2.1 17-1.1" stroke="#173D32" stroke-width="1.65" stroke-linecap="round"/>
-  <path d="M8 31.2c4.7-1.8 8.5-1.6 12.7.1 4.6 1.8 9.7 1.7 15.5-.7" stroke="#45664C" stroke-width="1.45" stroke-linecap="round"/>
-  <path d="M9.5 36c4.1-1.2 7.5-1.1 11.3.3 4.1 1.4 8.6 1.2 13.7-.7" stroke="#75896A" stroke-width="1.35" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <clipPath id="ts-earth">
+      <circle cx="24" cy="25" r="14.5"/>
+    </clipPath>
+  </defs>
+  <rect x="0.5" y="0.5" width="47" height="47" rx="12" fill="#E3F1CE" stroke="#02462E" stroke-opacity="0.14"/>
+  <!-- Geometric twin-leaf sprout -->
+  <path d="M24 25.5C24 17.6 29.4 11.4 37.6 10.6C37.2 18.8 31.8 25.1 24 25.5Z" fill="#02462E"/>
+  <path d="M22.4 25.5C15.8 25.1 11.2 20.4 11.4 13.8C18.0 14.3 22.3 19.0 22.4 25.5Z" fill="#288760"/>
+  <!-- Clipped circular soil strata -->
+  <g clip-path="url(#ts-earth)">
+    <path d="M7 27.6C13.2 24.4 19.2 24.8 24 27.2C28.8 29.6 34.8 29.6 41 26.4V42H7V27.6Z" fill="#288760"/>
+    <path d="M7 32.8C13.2 29.8 19.2 30.2 24 32.4C28.8 34.6 34.8 34.6 41 31.6V42H7V32.8Z" fill="#E3F1CE"/>
+    <path d="M7 34.4C13.2 31.4 19.2 31.8 24 34.0C28.8 36.2 34.8 36.2 41 33.2V42H7V34.4Z" fill="#02462E"/>
+  </g>
 </svg>

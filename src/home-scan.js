@@ -337,6 +337,8 @@ function bioscanResultMarkup(scanTime) {
     level: 3,
     label: 'Өндөр · 3-р түвшин',
     shortLabel: 'Өндөр',
+    headline: 'Анхаарах түвшин · Арчилгаа шаардлагатай',
+    plainSummary: 'Үнэр болон бохирдлын ачаалал өндөр бүсэд байгаа тул био-бэлдмэл хийж задралыг дэмжих жишээ төлөвлөгөө гарлаа.',
     color: 'high',
     range: { ammonium: '150–250', nitrate: '80–150', ph: '8.2–8.6' },
     dose: '2 шахмал',
@@ -346,55 +348,177 @@ function bioscanResultMarkup(scanTime) {
     retest: '7 хоногийн дараа',
     advice: 'Өндөр түвшний demo жишээ. Бэлдмэлийн хуваарийг мөрдөж, товлосон өдөр дахин хэмжинэ.',
   };
+  const indicators = [
+    {
+      key: 'ammonium',
+      plainTitle: 'Үнэрийн ачаалал',
+      chemName: 'Аммони · NH₄⁺',
+      statusText: 'Өндөр',
+      tone: 'high',
+      value: `${mode.range.ammonium} мг/л`,
+      meaning: 'Хурц үнэр гарах, органик задрал удаашрах түвшинд байна.',
+      safeLabel: 'Зорилтот бүс: < 50 мг/л',
+      currentLabel: `Одоо: ${mode.range.ammonium} мг/л`,
+      // Visual track: 0–250 mg/L scale (green safe zone 0–22%, warning 22–56%, high 56–100%).
+      trackStyle: '--safe-start:0%;--safe-end:22%;--warn-end:56%;--marker-start:60%;--marker-end:96%;',
+      ticks: ['0 · Бага', '50 · Хэвийн', '150+', '250 мг/л'],
+    },
+    {
+      key: 'nitrate',
+      plainTitle: 'Бохирдлын хуримтлал',
+      chemName: 'Нитрат · NO₃⁻',
+      statusText: 'Их',
+      tone: 'high',
+      value: `${mode.range.nitrate} мг/л`,
+      meaning: 'Хөрсөнд шим тэжээл болон бохирдлын үлдэгдэл их хуримтлагджээ.',
+      safeLabel: 'Зорилтот бүс: < 40 мг/л',
+      currentLabel: `Одоо: ${mode.range.nitrate} мг/л`,
+      // Visual track: 0–160 mg/L scale (green safe zone 0–25%, warning 25–50%, high 50–100%).
+      trackStyle: '--safe-start:0%;--safe-end:25%;--warn-end:50%;--marker-start:52%;--marker-end:94%;',
+      ticks: ['0 · Бага', '40 · Хэвийн', '80+', '150 мг/л'],
+    },
+    {
+      key: 'ph',
+      plainTitle: 'Хөрсний орчин',
+      chemName: 'Хүчиллэг / шүлтлэг · pH',
+      statusText: 'Шүлтлэг',
+      tone: 'medium',
+      value: `${mode.range.ph} pH`,
+      meaning: 'Шүлтлэг тал руугаа хэлбийсэн тул ашигтай нянгийн идэвх суларч болзошгүй.',
+      safeLabel: 'Тохиромжтой орчин: 6.5–7.5 pH',
+      currentLabel: `Одоо: ${mode.range.ph} pH`,
+      // Visual pH track: 5.0 to 9.0 (safe middle 6.5–7.5 sits at 37.5%–62.5%; 8.2–8.6 sits at 80%–90%).
+      trackStyle: '--safe-start:37.5%;--safe-end:62.5%;--marker-start:78%;--marker-end:92%;',
+      ticks: ['5.0 Хүчиллэг', '6.5–7.5 Хэвийн', '9.0 Шүлтлэг'],
+      isCenterSafe: true,
+    },
+  ];
   const circumference = 2 * Math.PI * 40;
   const scale = [
-    ['1', 'Бага', 'low'], ['2', 'Дунд', 'medium'], ['3', 'Өндөр', 'high'], ['4', 'Маш өндөр', 'critical'],
-  ].map(([level, label, tone]) => {
+    ['1', 'Бага', 'Хэвийн', 'low'],
+    ['2', 'Дунд', 'Ажиглах', 'medium'],
+    ['3', 'Өндөр', 'Арчлах', 'high'],
+    ['4', 'Маш өндөр', 'Яаралтай', 'critical'],
+  ].map(([level, label, hint, tone]) => {
     const isCurrent = level === String(mode.level);
     const isReached = Number(level) <= mode.level;
-    return `<li class="bioscan-level-step${isReached ? ' is-reached' : ''}${isCurrent ? ' is-active' : ''}" data-tone="${tone}"${isCurrent ? ' aria-current="step"' : ''}><span class="bioscan-stage-node">${level}</span><small>${label}</small></li>`;
+    return `<li class="bioscan-level-step${isReached ? ' is-reached' : ''}${isCurrent ? ' is-active' : ''}" data-tone="${tone}"${isCurrent ? ' aria-current="step"' : ''}>
+      <span class="bioscan-stage-node">${level}</span>
+      <strong>${label}</strong>
+      <small>${hint}</small>
+    </li>`;
   }).join('');
+
+  const indicatorCards = indicators.map(item => `
+    <article class="bioscan-metric-card" data-tone="${item.tone}">
+      <div class="bioscan-metric-top">
+        <div class="bioscan-metric-title">
+          <strong>${item.plainTitle}</strong>
+          <small>${item.chemName}</small>
+        </div>
+        <span class="bioscan-metric-badge" data-tone="${item.tone}">${item.statusText}</span>
+      </div>
+      <p class="bioscan-metric-meaning">${item.meaning}</p>
+      <div class="bioscan-meter${item.isCenterSafe ? ' is-center-safe' : ''}" style="${item.trackStyle}" aria-label="${item.plainTitle}: ${item.currentLabel}, ${item.safeLabel}">
+        <div class="bioscan-meter-bar">
+          <span class="bioscan-meter-safe" title="${item.safeLabel}"></span>
+          <span class="bioscan-meter-range"></span>
+        </div>
+        <div class="bioscan-meter-ticks">
+          ${item.ticks.map(t => `<span>${t}</span>`).join('')}
+        </div>
+      </div>
+      <div class="bioscan-metric-foot">
+        <span class="bioscan-metric-safe">${item.safeLabel}</span>
+        <strong class="bioscan-metric-num">${item.value}</strong>
+      </div>
+    </article>`).join('');
+
   return `<article class="bioscan-demo-result" data-level="${mode.color}">
     <header class="bioscan-report-head" data-level="${mode.color}">
-      <div class="bioscan-report-copy"><span class="bioscan-report-kicker">BioScan · demo кейс B-03</span><h3>Хөрсний ангиллын жишээ</h3><p>Тусгай demo карт танигдлаа. Энэ нь бодит хөрсний хэмжилт биш.</p><span class="bioscan-risk-chip" data-level="${mode.color}">${mode.shortLabel} түвшний жишээ</span></div>
+      <div class="bioscan-report-copy">
+        <div class="bioscan-head-badges">
+          <span class="bioscan-report-kicker">BioScan · demo кейс B-03</span>
+          <span class="bioscan-demo-pill">Бодит хэмжилт биш</span>
+        </div>
+        <h3>${mode.headline}</h3>
+        <p>${mode.plainSummary}</p>
+        <div class="bioscan-head-tags">
+          <span class="bioscan-risk-chip" data-level="${mode.color}">${mode.label}</span>
+        </div>
+      </div>
       <div class="bioscan-gauge" role="img" aria-label="Дөрвөн түвшнээс гурав дахь жишээ ангилал">
-        <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bioscan-gauge-track" cx="50" cy="50" r="40"></circle><circle class="bioscan-gauge-value" cx="50" cy="50" r="40" stroke-dasharray="${(circumference * mode.level / 4).toFixed(2)} ${circumference.toFixed(2)}" transform="rotate(-90 50 50)"></circle></svg>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="bioscan-gauge-track" cx="50" cy="50" r="40"></circle>
+          <circle class="bioscan-gauge-value" cx="50" cy="50" r="40" stroke-dasharray="${(circumference * mode.level / 4).toFixed(2)} ${circumference.toFixed(2)}" transform="rotate(-90 50 50)"></circle>
+        </svg>
         <span class="bioscan-gauge-label"><strong>${mode.level}</strong><small>/ 4</small></span>
       </div>
     </header>
+
     <div class="bioscan-report-meta">
       <div><span class="bioscan-meta-icon">${icon('check', 16)}</span><span><small>Карт танилт</small><strong>Амжилттай</strong></span></div>
       <div><span class="bioscan-meta-icon">${icon('clock', 16)}</span><span><small>Скан хийсэн · Улаанбаатар</small><strong>${scanTime}</strong></span></div>
     </div>
+
     <section class="bioscan-level-summary" data-level="${mode.color}">
-      <div class="bioscan-level-heading"><div><span class="bioscan-section-label">4 ШАТЛАЛТ АНГИЛАЛ</span><h4>${mode.label}</h4><p>Тодруулсан шат нь энэ demo картын жишээ ангилал.</p></div></div>
+      <div class="bioscan-level-heading">
+        <div>
+          <span class="bioscan-section-label">ЕРӨНХИЙ ҮНЭЛГЭЭ</span>
+          <h4>4 шатлалт ангиллын 3-р шат</h4>
+          <p>1–2-р түвшин нь хэвийн, харин 3-р түвшин нь үнэр ба бохирдол хуримтлагдсан тул арчилгаа эхлүүлэх дохио юм.</p>
+        </div>
+      </div>
       <ol class="bioscan-level-scale" aria-label="Төслийн дөрвөн түвшний ангилал">${scale}</ol>
+
       <div class="bioscan-reading-panel">
-        <div class="bioscan-reading-head"><div><span class="bioscan-section-label">ТӨСЛИЙН ХҮСНЭГТ</span><strong>Энэ ангиллын лавлах хүрээ</strong></div><span class="bioscan-range-note">Бодит уншилт биш</span></div>
-        <dl class="bioscan-reading-grid" aria-label="Demo ангиллын лавлах хүрээ">
-          <div><dt>Аммони <small>NH₄⁺</small></dt><dd><strong>${mode.range.ammonium}</strong><small>мг/л</small></dd></div>
-          <div><dt>Нитрат <small>NO₃⁻</small></dt><dd><strong>${mode.range.nitrate}</strong><small>мг/л</small></dd></div>
-          <div><dt>Хүчиллэг / шүлтлэг <small>pH</small></dt><dd><strong>${mode.range.ph}</strong><small>pH</small></dd></div>
-        </dl>
-        <details class="bioscan-range-details"><summary>Хүрээний утгыг тайлбарлах</summary><p>Эдгээр нь төслийн хүснэгтэд 3-р түвшинд өгсөн хязгаарууд. Камер зурагнаас аммони, нитрат эсвэл pH-ийн бодит тоон утга хэмжээгүй.</p></details>
+        <div class="bioscan-reading-head">
+          <div>
+            <span class="bioscan-section-label">ЭНГИЙН ТАЙЛБАР</span>
+            <strong>Юу нь өндөр гарсан бэ?</strong>
+          </div>
+          <span class="bioscan-range-note">Жишээ лавлах утга</span>
+        </div>
+        <p class="bioscan-reading-intro">Тоонуудыг хэвийн бүстэй харьцуулж зураасаар харуулав. Ногоон хэсэг нь тохиромжтой түвшин, улбар шар нь одоогийн жишээ байрлал.</p>
+        <div class="bioscan-metric-list" aria-label="Үзүүлэлт бүрийн энгийн тайлбар">${indicatorCards}</div>
+        <details class="bioscan-range-details">
+          <summary>Эдгээр тоо хаанаас гарсан бэ?</summary>
+          <p>Эдгээр нь төслийн ангиллын хүснэгтэд 3-р түвшинд өгсөн жишиг хязгаарууд юм. Камер зурагнаас аммони, нитрат эсвэл pH-ийн бодит тоон утга хэмжээгүй.</p>
+        </details>
       </div>
     </section>
+
     <section class="bioscan-next-steps" data-level="${mode.color}">
-      <span class="bioscan-section-label">ДАРААГИЙН АЛХАМ</span>
+      <span class="bioscan-section-label">ОДОО ЯАХ ВЭ?</span>
       <h4>Хэрэглэх ба дахин шалгах төлөвлөгөө</h4>
-      <article class="bioscan-step-card">
+      <article class="bioscan-step-card is-primary-step">
         <span class="bioscan-step-number">1</span>
-        <div><small>Био-бэлдмэлийн жишээ хуваарь</small><strong>${mode.dose}</strong><p>${mode.interval}</p><small>${mode.doseDetail} · ${mode.duration}</small></div>
+        <div>
+          <small>Био-бэлдмэл хийх (жишээ хуваарь)</small>
+          <strong>${mode.dose} · ${mode.interval}</strong>
+          <div class="bioscan-step-chips">
+            <span>1 шахмал = 50 г</span>
+            <span>Нийт 100 г/удаа</span>
+            <span>Хугацаа: ${mode.duration}</span>
+          </div>
+          <p>Тогтмол хийснээр үнэр буурч, органик задрал жигдэрнэ.</p>
+        </div>
       </article>
       <article class="bioscan-step-card">
         <span class="bioscan-step-number">2</span>
-        <div><small>Дахин шалгах</small><strong>${mode.retest}</strong><p>Ижил цэгээс шинэ сорьц авч дахин хэмжинэ.</p></div>
+        <div>
+          <small>Үр дүнгээ нягтлах</small>
+          <strong>${mode.retest} дахин шалгах</strong>
+          <p>Ижил цэгээс шинэ сорьц авч, түвшин буурсан эсэхийг харьцуулна.</p>
+        </div>
       </article>
     </section>
+
     <div class="bioscan-support-actions" aria-label="Зөвлөгөө авах сонголтууд">
-      <button class="wf-btn wf-primary" type="button" data-bioscan-open-advice>Онлайн зөвлөгөөтэй танилцах</button>
+      <button class="wf-btn wf-primary" type="button" data-bioscan-open-advice aria-expanded="false">Онлайн зөвлөгөөтэй танилцах</button>
       <a class="wf-btn bioscan-call-button" href="tel:+97689706917">Шууд залгаж зөвлөгөө авах · 8970-6917</a>
     </div>
+
     <section class="bioscan-online-advice" data-bioscan-online-advice hidden>
       <span class="bioscan-section-label">BIOSCAN · ОНЛАЙН ЗӨВЛӨГӨӨ</span>
       <h4>${mode.label} үед анхаарах нь</h4>
@@ -405,10 +529,12 @@ function bioscanResultMarkup(scanTime) {
         <li>Түвшин буурахгүй эсвэл улам өсвөл лабораторийн шинжилгээгээр баталгаажуулж, мэргэжлийн зөвлөгөө авна.</li>
       </ol>
     </section>
+
     <details class="bioscan-evidence">
       <summary>Карт хэрхэн танигдсан бэ?</summary>
       <p>Картын дөрвөн булангийн өнгөт маркер олдсон. Тусгай demo карт танигдахад систем урьдчилан тохируулсан жишээ кейсийг харуулдаг; өнгөнөөс хөрсний бодит агууламж тооцоогүй.</p>
     </details>
+
     <p class="bioscan-demo-disclaimer"><strong>Demo хязгаар:</strong> Камер картын тэмдэглэгээг таньсан. Дээрх 3-р түвшин, лавлах хүрээ болон хэрэглэх хуваарь нь жишээ мэдээлэл юм.</p>
   </article>`;
 }
@@ -456,10 +582,13 @@ export function openHouseholdBioScanDemo() {
       const scanTime = formatBioScanTime();
       output.innerHTML = bioscanResultMarkup(scanTime);
       output.hidden = false;
-      output.querySelector('[data-bioscan-open-advice]').addEventListener('click', () => {
+      const adviceBtn = output.querySelector('[data-bioscan-open-advice]');
+      adviceBtn.addEventListener('click', () => {
         const advice = output.querySelector('[data-bioscan-online-advice]');
-        advice.hidden = false;
-        advice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const opening = advice.hidden;
+        advice.hidden = !opening;
+        adviceBtn.setAttribute('aria-expanded', String(opening));
+        if (opening) advice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
     };
     image.onerror = () => {
