@@ -174,74 +174,120 @@ function stats() {
     reminders = pending();
   const series = monthlySeries(records, 6);
   let registered = 0;
-  const counted = new Set();
-  const volume = [],
-    coverage = [];
+  const volume = [];
   for (const s of series) {
     const list = records.filter(
       (r) => todayKey(new Date(r.date)).slice(0, 7) === s.month,
     );
     registered += list.length;
     volume.push(registered);
-    list.forEach((r) => counted.add(r.siteId));
-    coverage.push(counted.size);
   }
+  const jumpArrow =
+    '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+  const districtCount = new Set(sites.map((s) => s.district).filter(Boolean)).size;
+  const monthPrefix = todayKey().slice(0, 7);
+  const thisMonthTests = records.filter(
+    (r) => todayKey(new Date(r.date)).slice(0, 7) === monthPrefix,
+  ).length;
+  const highSites = [...latest.values()].filter((r) => r.status === "high").length;
+  const measuredHigh = series.filter((s) => s.total > 0).map((s) => s.high);
+  const highShift =
+    measuredHigh.length >= 2 ? measuredHigh.at(-1) - measuredHigh[0] : null;
+  const weekReminders = reminders.filter(
+    (r) => r.due >= todayKey() && r.due <= dayKey(6),
+  ).length;
+  const dueTodayCount = reminders.filter((r) => r.due <= todayKey()).length;
+
   const rows = [
-    [
-      "Хяналтын цэг",
-      sites.length,
-      "pin",
-      "sage",
-      new Set(sites.map((s) => s.district).filter(Boolean)).size +
-        " дүүрэгт бүртгэлтэй",
-      coverage,
-      "#5a9774",
-    ],
-    [
-      "Нийт био-тест",
-      records.length,
-      "flask",
-      "blue",
-      "Энэ сард " +
-        records.filter(
-          (r) =>
-            todayKey(new Date(r.date)).slice(0, 7) === todayKey().slice(0, 7),
-        ).length +
-        " тест",
-      volume,
-      "#6e9bba",
-    ],
-    [
-      "Өндөр бохирдолтой цэг",
-      [...latest.values()].filter((r) => r.status === "high").length,
-      "alert",
-      "amber",
-      "Сүүлийн уншилтаар",
-      series.map((s) => s.high),
-      "#cf9b4c",
-    ],
-    [
-      "Идэвхтэй сануулга",
-      reminders.length,
-      "calendar",
-      "violet",
-      "Ойрын 7 хоногт " +
-        reminders.filter((r) => r.due >= todayKey() && r.due <= dayKey(6))
-          .length +
-        " товтой",
-      Array.from(
+    {
+      lead: true,
+      name: "Хяналтын цэг",
+      value: sites.length,
+      glyph: "pin",
+      color: "sage",
+      href: "#map",
+      jumpLabel: "GIS газрын зураг нээх",
+      pill: `${districtCount} дүүрэгт бүртгэлтэй`,
+      pillTone: "lead",
+      caption: `${latest.size} цэг уншилттай`,
+      values: [],
+      ink: "#8ee5b6",
+    },
+    {
+      lead: false,
+      name: "Нийт био-тест",
+      value: records.length,
+      glyph: "flask",
+      color: "blue",
+      href: "#tests",
+      jumpLabel: "Био-тестийн бүртгэл нээх",
+      pill: thisMonthTests ? `+${thisMonthTests} энэ сард` : "Энэ сард 0 тест",
+      pillTone: thisMonthTests ? "good" : "neutral",
+      caption: "Хуримтлагдсан нийт хэмжилт",
+      values: volume,
+      ink: "#157a56",
+    },
+    {
+      lead: false,
+      name: "Өндөр бохирдолтой цэг",
+      value: highSites,
+      glyph: "alert",
+      color: "amber",
+      href: "#analysis",
+      jumpLabel: "Давтан хэмжилтийн тайлан нээх",
+      pill:
+        highShift !== null && highShift !== 0
+          ? `${highShift < 0 ? "↘" : "↗"} ${Math.abs(highShift)} цэг`
+          : "Сүүлийн уншилтаар",
+      pillTone:
+        highShift !== null && highShift < 0
+          ? "good"
+          : highSites > 0
+            ? "warn"
+            : "neutral",
+      caption: sites.length ? `Нийт ${sites.length} цэгээс` : "Бүртгэлтэй цэг алга",
+      values: series.map((s) => s.high),
+      ink: "#d97724",
+    },
+    {
+      lead: false,
+      name: "Идэвхтэй сануулга",
+      value: reminders.length,
+      glyph: "calendar",
+      color: "violet",
+      href: "#reminders",
+      jumpLabel: "Сануулгын жагсаалт нээх",
+      pill: dueTodayCount
+        ? `Өнөөдөр ${dueTodayCount} хүлээгдэж буй`
+        : `Ойрын 7 хоногт ${weekReminders} товтой`,
+      pillTone: dueTodayCount ? "warn" : "neutral",
+      caption: `Ойрын 7 хоногт ${weekReminders} товтой`,
+      values: Array.from(
         { length: 7 },
         (_, i) => reminders.filter((r) => r.due >= dayKey(i)).length,
       ),
-      "#9a88be",
-    ],
+      ink: "#6d7bc4",
+    },
   ];
   return (
     '<div class="stats">' +
     rows
       .map(
-        ([name, value, glyph, color, caption, values, ink]) =>
-          `<div class="stat card"><div class="stat-label"><span class="stat-icon ${color}">${icon(glyph, 19)}</span><span>${name}</span></div><div class="stat-value"><strong>${value}</strong>${sparkline(values, ink)}</div><small>${esc(caption)}</small></div>`,
+        (item) =>
+          `<div class="stat card${item.lead ? " stat-lead" : ""}">
+            <div class="stat-head">
+              <div class="stat-label"><span class="stat-icon ${item.color}">${icon(item.glyph, 18)}</span><span>${item.name}</span></div>
+              <a class="stat-jump" href="${item.href}" aria-label="${item.jumpLabel}">${jumpArrow}</a>
+            </div>
+            <div class="stat-value">
+              <strong>${item.value}</strong>
+              ${item.lead ? "" : sparkline(item.values, item.ink)}
+            </div>
+            <div class="stat-foot">
+              <span class="stat-pill is-${item.pillTone}">${esc(item.pill)}</span>
+              <small>${esc(item.caption)}</small>
+            </div>
+          </div>`,
       )
       .join("") +
     "</div>"
@@ -630,7 +676,7 @@ function mobileMenu(open) {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(
-    "[data-action],[data-record],[data-reminder],[data-site],[data-tab]",
+    "[data-action],[data-record],[data-reminder],[data-site],[data-tab],[data-months]",
   );
   if (!b) return;
   if (b.dataset.record) recordDialog(b.dataset.record);
@@ -639,6 +685,13 @@ document.addEventListener("click", (e) => {
   else if (b.dataset.tab) {
     reminderTab = b.dataset.tab;
     render();
+  } else if (b.dataset.months) {
+    months = Number(b.dataset.months);
+    document.querySelector(".trend-card").outerHTML = trendCard(
+      state.records,
+      months,
+    );
+    document.querySelector(`[data-months="${months}"]`)?.focus();
   } else {
     const actions = {
       test: newTest,
@@ -688,14 +741,6 @@ document.addEventListener("input", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
-  if (e.target.id === "months") {
-    months = Number(e.target.value);
-    document.querySelector(".trend-card").outerHTML = trendCard(
-      state.records,
-      months,
-    );
-    document.querySelector("#months")?.focus();
-  }
   if (e.target.id === "test-status") {
     testStatus = e.target.value;
     testLimit = 25;
