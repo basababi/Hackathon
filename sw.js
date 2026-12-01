@@ -7,6 +7,7 @@ const files = [
   "/manifest.webmanifest",
   "/assets/icon-192.png",
   "/assets/icon-512.png",
+  "/assets/bioscan-demo-card.svg",
   "/src/app.js",
   "/src/icons.js",
   "/src/data.js",
@@ -48,7 +49,8 @@ self.addEventListener("install", (event) => {
       .open(cacheName)
       .then((cache) =>
         cache.addAll(files.map((url) => new Request(url, { cache: "reload" }))),
-      ),
+      )
+      .then(() => self.skipWaiting()),
   );
 });
 self.addEventListener("activate", (event) => {
