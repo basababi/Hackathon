@@ -316,10 +316,87 @@ function detectBioScanDemoCard(image) {
   return ['1234', '2341', '3412', '4123', '1432', '4321', '3214', '2143'].includes(sequence);
 }
 
+function bioscanResultMarkup(scanTime) {
+  const mode = {
+    level: 3,
+    label: 'Өндөр · 3-р түвшин',
+    shortLabel: 'Өндөр',
+    color: 'high',
+    range: { ammonium: '150–250 мг/л', nitrate: '80–150 мг/л', ph: '8.2–8.6' },
+    dose: '2 шахмал',
+    doseDetail: '50 г/шахмал · нийт 100 г',
+    interval: '5 хоног тутам',
+    duration: '6 долоо хоног',
+    retest: '7 хоногийн дараа',
+    advice: 'Өндөр түвшний demo жишээ. Бэлдмэлийн хуваарийг мөрдөж, товлосон өдөр дахин хэмжинэ.',
+  };
+  const scale = [
+    ['1', 'Бага', 'low'], ['2', 'Дунд', 'medium'], ['3', 'Өндөр', 'high'], ['4', 'Маш өндөр', 'critical'],
+  ].map(([level, label, tone]) => `<li class="bioscan-level-step${level === String(mode.level) ? ' is-active' : ''}" data-tone="${tone}"${level === String(mode.level) ? ' aria-current="step"' : ''}><span>${level}</span><small>${label}</small></li>`).join('');
+  return `<article class="bioscan-demo-result" data-level="${mode.color}">
+    <header class="bioscan-report-head" data-level="${mode.color}">
+      <div><span class="bioscan-report-kicker">BIOSCAN · DEMO ЖИШЭЭ</span><h3>Хөрсний бохирдлын түвшин: ${mode.shortLabel.toUpperCase()}</h3><p>${mode.advice}</p></div>
+      <span class="bioscan-risk-chip" data-level="${mode.color}">ЖИШЭЭ · ${mode.level}/4</span>
+    </header>
+    <div class="bioscan-report-meta">
+      <div><span>Карт танилт</span><strong>Амжилттай</strong></div>
+      <div><span>Скан хийсэн</span><strong>${scanTime}</strong></div>
+    </div>
+    <section class="bioscan-level-summary" data-level="${mode.color}">
+      <div class="bioscan-level-heading">
+        <span class="bioscan-level-number" data-level="${mode.color}">${mode.level}<small>/4</small></span>
+        <div><span class="bioscan-section-label">ТӨСЛИЙН АНГИЛАЛ</span><h4>${mode.label}</h4><p>Доорх өнгөт шатлалаас түвшнийг харна уу.</p></div>
+      </div>
+      <ol class="bioscan-level-scale" aria-label="Төслийн 4 түвшний ангилал">${scale}</ol>
+      <details class="bioscan-range-details">
+        <summary>Эдгээр тоо юу гэсэн үг вэ?</summary>
+        <p>Энэ бол төслийн хүснэгтэд тухайн ангилалд өгсөн хүрээ. Зургаас хэмжсэн бодит утга биш.</p>
+        <dl>
+          <div><dt>Аммони (NH₄⁺)</dt><dd>${mode.range.ammonium}</dd></div>
+          <div><dt>Нитрат (NO₃⁻)</dt><dd>${mode.range.nitrate}</dd></div>
+          <div><dt>Хүчиллэг/шүлтлэг (pH)</dt><dd>${mode.range.ph}</dd></div>
+        </dl>
+        <p>мг/л нь шинжилгээний уусмал дахь хэмжээг, pH нь хүчиллэг эсвэл шүлтлэг орчныг илтгэнэ.</p>
+      </details>
+    </section>
+    <section class="bioscan-next-steps" data-level="${mode.color}">
+      <span class="bioscan-section-label">ОДОО ЮУ ХИЙХ ВЭ?</span>
+      <h4>Танд зориулсан дараагийн алхам</h4>
+      <article class="bioscan-step-card">
+        <span class="bioscan-step-number">1</span>
+        <div><small>Био-бэлдмэлийн хуваарь</small><strong>${mode.dose}</strong><p>${mode.interval}</p><small>${mode.doseDetail} · ${mode.duration}</small></div>
+      </article>
+      <article class="bioscan-step-card">
+        <span class="bioscan-step-number">2</span>
+        <div><small>Дахин шалгах</small><strong>${mode.retest}</strong><p>Ижил цэгээс шинэ сорьц авч дахин хэмжинэ.</p></div>
+      </article>
+    </section>
+    <div class="bioscan-support-actions" aria-label="Зөвлөгөө авах сонголтууд">
+      <button class="wf-btn wf-primary" type="button" data-bioscan-open-advice>Онлайн зөвлөгөөтэй танилцах</button>
+      <a class="wf-btn bioscan-call-button" href="tel:+97689706917">Шууд залгаж зөвлөгөө авах · 8970-6917</a>
+    </div>
+    <section class="bioscan-online-advice" data-bioscan-online-advice hidden>
+      <span class="bioscan-section-label">BIOSCAN · ОНЛАЙН ЗӨВЛӨГӨӨ</span>
+      <h4>${mode.label} үед анхаарах нь</h4>
+      <p>${mode.advice}</p>
+      <ol>
+        <li>Бэлдмэлийг хэрэглэхдээ бүтээгдэхүүний шошго болон хамгаалах зааврыг мөрдөнө.</li>
+        <li>${mode.retest} ижил цэгээс шинэ сорьц авч хэмжилтийг давтана.</li>
+        <li>Түвшин буурахгүй эсвэл улам өсвөл лабораторийн шинжилгээгээр баталгаажуулж, мэргэжлийн зөвлөгөө авна.</li>
+      </ol>
+    </section>
+    <details class="bioscan-evidence">
+      <summary>Энэ үр дүн юу вэ?</summary>
+      <p>Энэ карт танигдвал 3-р түвшний тогтмол жишээ гарна. Камер өнгөнөөс хөрсний бодит агууламж тооцоогүй.</p>
+    </details>
+    <p class="bioscan-demo-disclaimer"><strong>Хяналттай demo:</strong> дөрвөн булангийн тэмдэгтэй картыг таньж, 3-р түвшний тогтмол жишээ ангиллыг үзүүлэв. Үүнийг бодит шинжилгээний дүн гэж ашиглахгүй.</p>
+  </article>`;
+}
+
 export function openHouseholdBioScanDemo() {
   const body = `<aside class="pad-demo-notice bioscan-demo-notice">
-      <strong>ХЯНАЛТТАЙ DEMO СОРЬЦ · ЖИНХЭНЭ ХӨРСНИЙ ХЭМЖИЛТ БИШ</strong>
-      <p>Энэ нэг хэвлэмэл картыг уншиж, BioScan-ийн үр дүнгийн дэлгэцийг үзүүлнэ. Картын өнгө нь лабораториор баталгаажсан хэмжилт биш бөгөөд бодит сорьцын шинжилгээ гэж тайлагнахгүй.</p>
+      <strong>DEMO КАРТ · БОДИТ ХӨРСНИЙ ХЭМЖИЛТ БИШ</strong>
+      <p>Картаа таньсны дараа 3-р түвшний жишээ зөвлөмжийг харуулна.</p>
     </aside>
     <a class="bioscan-demo-print" href="/assets/bioscan-demo-card.svg" target="_blank" rel="noopener">BioScan demo картаа нээж хэвлэх ↗</a>
     <div class="bioscan-demo-actions">
@@ -358,59 +435,7 @@ export function openHouseholdBioScanDemo() {
         return;
       }
       const scanTime = new Date().toLocaleString('mn-MN', { dateStyle: 'medium', timeStyle: 'short' });
-      output.innerHTML = `<article class="bioscan-demo-result" data-level="high">
-        <header class="bioscan-report-head">
-          <div><span class="bioscan-report-kicker">BIOSCAN · ЖИШЭЭ КЕЙС B-01</span><h3>Хөрсний бохирдлын түвшин: ИХ</h3><p>Танигдсан demo картын 3-р түвшний жишээ.</p></div>
-          <span class="bioscan-risk-chip">УЛААН · DEMO</span>
-        </header>
-        <div class="bioscan-report-meta">
-          <div><span>Карт танилт</span><strong>Амжилттай</strong></div>
-          <div><span>Уншуулсан</span><strong>${scanTime}</strong></div>
-        </div>
-        <section class="bioscan-level-summary">
-          <span class="bioscan-section-label">ТӨСЛИЙН ХҮСНЭГТ · 3-Р ТҮВШНИЙ АНГИЛЛЫН ХҮРЭЭ</span>
-          <div class="bioscan-threshold-grid">
-            <div><span>Аммони (NH₄⁺)</span><strong>150–250 мг/л</strong></div>
-            <div><span>Нитрат (NO₃⁻)</span><strong>80–150 мг/л</strong></div>
-            <div><span>pH</span><strong>8.2–8.6</strong></div>
-          </div>
-          <p>Эдгээр нь хүснэгтэд заасан ангиллын хүрээ болохоос энэ зургийн бодит хэмжилтийн утга биш.</p>
-        </section>
-        <section class="bioscan-action-priority">
-          <span class="bioscan-section-label">ХАВСРГАСАН ПРОТОКОЛЫН ДАГУУ</span>
-          <h4>Одоо хийх дараагийн алхам</h4>
-          <ol>
-            <li><strong>Био-бэлдмэл:</strong> 50 г-ийн шахмалаас 2 ширхэг (нийт 100 г), 5 хоног тутамд 6 долоо хоног хэрэглэнэ.</li>
-            <li><strong>Дахин хэмжих:</strong> 7 хоногийн дараа ижил цэгээс сорьц авч дахин хэмжинэ.</li>
-          </ol>
-        </section>
-        <div class="bioscan-support-actions" aria-label="Зөвлөгөө авах сонголтууд">
-          <button class="wf-btn wf-primary" type="button" data-bioscan-open-advice>Онлайн зөвлөгөөтэй танилцах</button>
-          <a class="wf-btn bioscan-call-button" href="tel:+97689706917">Бидэнтэй шууд залгаж зөвлөгөө авах · 8970-6917</a>
-        </div>
-        <section class="bioscan-online-advice" data-bioscan-online-advice hidden>
-          <span class="bioscan-section-label">BIOSCAN · ОНЛАЙН ЗӨВЛӨГӨӨ</span>
-          <h4>Өндөр түвшний кейсийн хяналтын зөвлөмж</h4>
-          <ol>
-            <li>Бэлдмэлийг хэрэглэхдээ бүтээгдэхүүний шошго болон хамгаалах зааврыг мөрдөнө.</li>
-            <li>Дахин хэмжилтийг 7 хоногийн дараа ижил цэг, ижил сорьц авах аргачлалаар хийнэ.</li>
-            <li>Ангилал өндөр хэвээр байвал үр дүнг баталгаажуулахын тулд лабораторийн шинжилгээтэй тулгана.</li>
-          </ol>
-          <p>Хүснэгтийн тун нь төслийн өгсөн протоколын дагуу харагдана. Бодит хэрэглээнд бүтээгдэхүүний баталгаажсан шошго, мэргэжилтний зааврыг дагана.</p>
-        </section>
-        <section class="bioscan-monitoring-plan">
-          <span class="bioscan-section-label">ДАХИН ХЯНАХ ХУГАЦАА</span>
-          <div class="bioscan-timeline"><span>Одоогийн жишээ</span><i aria-hidden="true"></i><span>7 хоног</span><i aria-hidden="true"></i><span>Дахин хэмжих</span></div>
-          <p>Шинэ сорьцын үр дүнг өмнөх хэмжилттэй харьцуулж, өөрчлөлтийг тэмдэглээрэй.</p>
-        </section>
-        <details class="bioscan-evidence">
-          <summary>Энэ зөвлөмжийн үндэслэл ба хязгаар</summary>
-          <p>BioScan-ийн улаан/шар/ногоон босгыг лабораторийн коли-титртэй тулгах ажил төслийн дараагийн шатанд төлөвлөгдсөн. Баримтад ≥60 хос дээж дээр ≥80% тохирол нь зорилт гэж бичсэн; одоогоор баталгаажсан үзүүлэлт биш.</p>
-          <p>Өрх бүрт хэдэн бодит PAD хэрэглэхийг төслийн материал тогтоогоогүй. Нэг demo карт нь зөвхөн нэг preset кейсийг үзүүлнэ; хашааг бүхэлд нь төлөөлөх сорьцын тоо биш.</p>
-          <nav aria-label="Ариун цэврийн аюулгүй ажиллагааны эх сурвалж"><a href="https://www.cdc.gov/sth/about/index.html" target="_blank" rel="noopener">CDC · бохирдсон хөрстэй харьцах</a><a href="https://www.cdc.gov/global-water-sanitation-hygiene/about/workers_handlingwaste.html" target="_blank" rel="noopener">CDC · хүний хаягдалтай ажиллах</a></nav>
-        </details>
-        <p class="bioscan-demo-disclaimer"><strong>Demo гэдгийг анхаар:</strong> апп дөрвөн булангийн тэмдгээр картыг таньж, урьдчилан тохируулсан кейс харуулсан. Картын өнгөнөөс нян, коли-титр эсвэл бодит бохирдлын түвшин хэмжээгүй. Энэ үр дүн өрхийн бүртгэлд хадгалагдахгүй.</p>
-      </article>`;
+      output.innerHTML = bioscanResultMarkup(scanTime);
       output.hidden = false;
       output.querySelector('[data-bioscan-open-advice]').addEventListener('click', () => {
         const advice = output.querySelector('[data-bioscan-online-advice]');

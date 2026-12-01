@@ -554,12 +554,14 @@ function settings() {
   const dialog = modal(
     "Ажлын орчны тохиргоо",
     `<div class="settings-mode">${icon(shared ? "building" : "panel", 24)}<div><strong>${modeName()}</strong><p>${shared ? "Бүртгэлийг багийн гишүүд хамт ашиглана." : demo ? "Жишээ цэг, хэмжилт, товыг ашиглан системийг туршина." : "Талбайн бодит бүртгэл энэ хөтөчид хадгалагдана."}</p></div></div>
+    <section class="local-switch role-switch-setting"><h3>Хэрэглэгчийн орчин руу шилжих</h3><p class="sub">Нүүрний сонголт руу буцаж, хэрэглэгчийн хэсгийг нээнэ.</p><button type="button" class="button outline" id="switch-role">Орчин солих</button></section>
     ${shared ? "" : `<div class="local-switch"><h3>${demo ? "Талбайн бодит бүртгэл" : "Жишээ өгөгдөл"}</h3><p class="sub">${demo ? "Хувийн орчинд өөрийн хяналтын цэг, уншилт, сануулгыг бүртгэнэ." : "Демо орчинд жишээ цэгүүдийн өгөгдлийг үзнэ."}</p><button id="switch-local" class="button outline">${demo ? "Миний бүртгэлийг нээх" : "Демо орчин нээх"}</button></div>`}
     ${!shared && !demo ? `<div class="local-switch"><h3>Бүртгэлийн нөөц хуулбар</h3><p class="sub">Цэг, тест, сануулгаа нэг файлд хадгалж, өөр төхөөрөмжид сэргээнэ.</p><button id="open-backup" class="button outline">${icon("download", 16)}Нөөцлөх, сэргээх</button></div>` : ""}
     ${shared ? '<button class="button outline" id="team-refresh">Багийн бүртгэлийг шинэчлэх</button>' : ""}
     <form id="connection"><h3>${shared ? "Багийн холболт" : "Багийн сантай холбох"}</h3>${shared ? "" : `<label>Багийн нэвтрэх түлхүүр<input type="password" autocomplete="off" name="token" required></label><p class="sub">Түлхүүрийг төслийн администратороос авна уу.</p>`}<p class="connection-error" role="alert"></p><button class="button primary">${shared ? "Төхөөрөмжийн орчинд шилжих" : "Багийн орчинд нэвтрэх"}</button></form>`,
     "settings",
   );
+  dialog.querySelector("#switch-role").onclick = () => location.assign("/");
   const backup = dialog.querySelector("#open-backup");
   if (backup)
     backup.onclick = () => {

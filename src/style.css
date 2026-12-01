@@ -1600,6 +1600,12 @@ tr[data-record]:hover,
   padding: 16px 0;
   border-bottom: 1px solid var(--rule);
 }
+.role-switch-setting h3 {
+  margin: 0 0 4px;
+}
+.role-switch-setting button {
+  min-height: 44px;
+}
 .local-switch button {
   margin-top: 9px;
 }
