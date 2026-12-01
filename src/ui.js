@@ -15,7 +15,7 @@ export const esc = (value) =>
       ],
   );
 export const pill = (status) =>
-  `<span class="pill ${Object.hasOwn(statusNames, status) ? status : "unread"}"><i></i>${esc(statusNames[status] || statusNames.unread)}</span>`;
+  `<span class="pill ${Object.hasOwn(statusNames, status) ? status : "unread"}"><i aria-hidden="true"></i>${esc(statusNames[status] || statusNames.unread)}</span>`;
 export const empty = (text) =>
   `<div class="empty">${icon("layers", 24)}<p>${esc(text)}</p></div>`;
 export function modal(title, html, glyph = "info") {

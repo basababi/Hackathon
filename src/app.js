@@ -153,7 +153,7 @@ function renderFrame() {
     num = pending().length;
   document.title = pages[page][0] + " · TerraSense";
   document.querySelector("#sidebar").innerHTML =
-    `<a href="#dashboard" class="brand" aria-label="TerraSense нүүр"><img src="/assets/mark.svg" alt="" width="39" height="39"><span>Terra<span>Sense</span></span></a>
+    `<a href="#dashboard" class="brand" aria-label="TerraSense нүүр"><img src="/assets/mark.svg" alt="" width="42" height="42"><span class="brand-lockup"><span class="brand-wordmark">Terra<span>Sense</span></span><small class="brand-caption">ХӨРСНИЙ ХЯНАЛТ · УБ</small></span></a>
     <div class="side-overline">АЖЛЫН ТАЛБАР</div><nav aria-label="Үндсэн цэс">${Object.entries(
       pages,
     )
@@ -166,7 +166,7 @@ function renderFrame() {
     <div class="workspace-info"><span class="city-icon">${icon("globe", 21)}</span><div><strong>Улаанбаатар</strong><small>Монгол Улс</small></div></div></div>`;
   document.querySelector("#topbar").innerHTML =
     `<button class="icon-btn mobile-menu" data-action="menu" aria-label="Үндсэн цэс нээх" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button><div class="crumb">${icon("panel", 17)}<span>Ажлын талбар</span>${icon("chevron", 12)}<strong>${pages[page][0]}</strong></div><a class="mobile-brand" href="#dashboard"><img src="/assets/mark.svg" alt="" width="25" height="25">TerraSense</a>
-    <div class="top-right"><button class="mode" data-action="settings" aria-label="Ажлын орчин солих"><i></i>${modeName()}</button><span class="top-date">${icon("calendar", 16)}${displayDate(todayKey())}</span><button class="icon-btn bell-round" data-action="notifications" aria-label="Сануулга харах">${icon("bell", 19)}${pending().some((r) => r.due <= todayKey()) ? "<i></i>" : ""}</button><button class="avatar" data-action="settings" aria-label="Ажлын орчны тохиргоо">ТС</button></div>`;
+    <div class="top-right"><button class="mode" data-mode="${isShared() ? "shared" : isDemo() ? "demo" : "personal"}" data-action="settings" aria-label="Ажлын орчин солих · ${modeName()}"><span class="mode-mark" aria-hidden="true"><i></i></span><span class="mode-copy"><small>ӨГӨГДЛИЙН ГОРИМ</small><strong>${modeName()}</strong></span>${icon("chevron", 13)}</button><span class="top-date">${icon("calendar", 16)}${displayDate(todayKey())}</span><button class="icon-btn bell-round" data-action="notifications" aria-label="Сануулга харах">${icon("bell", 19)}${pending().some((r) => r.due <= todayKey()) ? "<i></i>" : ""}</button><button class="avatar" data-action="settings" aria-label="Ажлын орчны тохиргоо">ТС</button></div>`;
 }
 function stats() {
   const { sites, records } = state,
@@ -284,7 +284,7 @@ function dashboard() {
     : '<a href="#map" class="button hero-secondary">' +
       icon("map", 18) +
       "Газрын зураг нээх</a>";
-  return `<section class="hero"><div class="hero-content"><div class="hero-tag"><i></i> ХӨРСНИЙ МОНИТОРИНГ</div><h1>Хяналтын самбар</h1><p>Гэр хорооллын хөрсний төлөв, био-тест, арчилгааны нэгдсэн хяналт.</p><div class="hero-actions">${action("test", "Шинэ био-тест", "scan", "button lime")}${secondary}</div></div></section>
+  return `<section class="hero"><div class="hero-content"><div class="hero-tag"><span class="hero-tag-index">УБ</span><span>Улаанбаатар хот</span><i aria-hidden="true"></i><span>Хөрсний мониторинг</span></div><h1>Хяналтын самбар</h1><p>Гэр хорооллын хөрсний хяналтын цэг, био-тестийн ангилал, арчилгааны төлөвийг нэгтгэнэ.</p><div class="hero-actions">${action("test", "Шинэ био-тест", "scan", "button lime")}${secondary}</div></div></section>
     ${stats()}<div class="insights"><section class="card map-card"><div class="card-head"><div><h2>Хөрсний бохирдлын зураг</h2><p>${icon("pin", 13)} Улаанбаатар хот</p></div><a class="card-tool" href="#map" aria-label="GIS газрын зургийг дэлгэрүүлж харах">${icon("expand", 16)}</a></div><div id="map-canvas" class="map-canvas"></div>${legend()}</section>${trendCard(state.records, months)}</div>
     <div class="lower-grid"><section class="card"><div class="card-head"><div><h2>Сүүлийн био-тестүүд</h2></div><a class="text-link" href="#tests">Бүгдийг харах</a></div>${testTable(ordered().slice(0, 4), true)}</section>
     <section class="card"><div class="card-head"><div><h2>Ойрын сануулга</h2></div><a class="text-link" href="#reminders">Бүгдийг харах</a></div>${reminderRows(pending().slice(0, 3), true)}</section></div>`;
