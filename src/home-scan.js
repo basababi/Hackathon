@@ -360,32 +360,48 @@ export function openHouseholdBioScanDemo() {
       const scanTime = new Date().toLocaleString('mn-MN', { dateStyle: 'medium', timeStyle: 'short' });
       output.innerHTML = `<article class="bioscan-demo-result" data-level="high">
         <header class="bioscan-report-head">
-          <div><span class="bioscan-report-kicker">BIOSCAN · ЖИШЭЭ КЕЙС B-01</span><h3>Өндөр эрсдэлийн ангилал</h3><p>Төслийн загварын улаан ангиллыг харуулж байна.</p></div>
+          <div><span class="bioscan-report-kicker">BIOSCAN · ЖИШЭЭ КЕЙС B-01</span><h3>Хөрсний бохирдлын түвшин: ИХ</h3><p>Танигдсан demo картын 3-р түвшний жишээ.</p></div>
           <span class="bioscan-risk-chip">УЛААН · DEMO</span>
         </header>
         <div class="bioscan-report-meta">
-          <div><span>Зургийн танилт</span><strong>Амжилттай</strong></div>
-          <div><span>Картын тоо</span><strong>1 · 1 жишээ кейс</strong></div>
-          <div><span>Нянгийн тоо</span><strong>Хэмжээгүй</strong></div>
-          <div><span>Зураг уншуулсан</span><strong>${scanTime}</strong></div>
+          <div><span>Карт танилт</span><strong>Амжилттай</strong></div>
+          <div><span>Уншуулсан</span><strong>${scanTime}</strong></div>
         </div>
+        <section class="bioscan-level-summary">
+          <span class="bioscan-section-label">ТӨСЛИЙН ХҮСНЭГТ · 3-Р ТҮВШНИЙ АНГИЛЛЫН ХҮРЭЭ</span>
+          <div class="bioscan-threshold-grid">
+            <div><span>Аммони (NH₄⁺)</span><strong>150–250 мг/л</strong></div>
+            <div><span>Нитрат (NO₃⁻)</span><strong>80–150 мг/л</strong></div>
+            <div><span>pH</span><strong>8.2–8.6</strong></div>
+          </div>
+          <p>Эдгээр нь хүснэгтэд заасан ангиллын хүрээ болохоос энэ зургийн бодит хэмжилтийн утга биш.</p>
+        </section>
         <section class="bioscan-action-priority">
-          <span class="bioscan-section-label">Хэрэв бодит сорьц улаан ангилалтай гарвал</span>
-          <h4>Одоо хийх аюулгүй алхмууд</h4>
+          <span class="bioscan-section-label">ХАВСРГАСАН ПРОТОКОЛЫН ДАГУУ</span>
+          <h4>Одоо хийх дараагийн алхам</h4>
           <ol>
-            <li><strong>Өртөлтийг багасга.</strong> Сэжигтэй хөрстэй шууд хүрэлцэхгүй, тухайн хэсэгт гутал өмс. Сорьцтой ажиллахдаа иж бүрдлийн хамгаалах зааврыг мөрдөж, боломжтой бол ус нэвтрэхгүй бээлий хэрэглээд гараа савантай усаар угаа.</li>
-            <li><strong>Үр дүнг баталгаажуул.</strong> Шинэ сорьцыг төслийн төлөвлөсөн коли-титрийн лабораторийн аргатай тулгуул. Нэг өнгөт уншилтаар талбайг “цэвэр” эсвэл “бохир” гэж эцэслэн дүгнэхгүй.</li>
-            <li><strong>BioHeal-ийг баталгаагүй тунгаар бүү хэрэглэ.</strong> Аюулгүй байдал, үр нөлөө болон зөвшөөрөгдсөн шошго батлагдсан үед л ахуйн хэрэглэх заавар гаргана.</li>
+            <li><strong>Био-бэлдмэл:</strong> 50 г-ийн шахмалаас 2 ширхэг (нийт 100 г), 5 хоног тутамд 6 долоо хоног хэрэглэнэ.</li>
+            <li><strong>Дахин хэмжих:</strong> 7 хоногийн дараа ижил цэгээс сорьц авч дахин хэмжинэ.</li>
           </ol>
         </section>
-        <section class="bioscan-pilot-plan">
-          <div class="bioscan-pilot-heading"><div><span class="bioscan-section-label">Төслийн туршилтын санал</span><h4>BioHeal-ийн тунг хэрхэн харуулах вэ?</h4></div><strong>1–2 шахмал / 7 хоног</strong></div>
-          <p>Энэ тоо төслийн баримтад пилотын санал байдлаар орсон; баталгаажсан хэрэглэгчийн тун биш. Пилотод зөвхөн удирдагч, лабораторийн баталсан протоколоор хэрэглэнэ.</p>
+        <div class="bioscan-support-actions" aria-label="Зөвлөгөө авах сонголтууд">
+          <button class="wf-btn wf-primary" type="button" data-bioscan-open-advice>Онлайн зөвлөгөөтэй танилцах</button>
+          <a class="wf-btn bioscan-call-button" href="tel:+97689706917">Бидэнтэй шууд залгаж зөвлөгөө авах · 8970-6917</a>
+        </div>
+        <section class="bioscan-online-advice" data-bioscan-online-advice hidden>
+          <span class="bioscan-section-label">BIOSCAN · ОНЛАЙН ЗӨВЛӨГӨӨ</span>
+          <h4>Өндөр түвшний кейсийн хяналтын зөвлөмж</h4>
+          <ol>
+            <li>Бэлдмэлийг хэрэглэхдээ бүтээгдэхүүний шошго болон хамгаалах зааврыг мөрдөнө.</li>
+            <li>Дахин хэмжилтийг 7 хоногийн дараа ижил цэг, ижил сорьц авах аргачлалаар хийнэ.</li>
+            <li>Ангилал өндөр хэвээр байвал үр дүнг баталгаажуулахын тулд лабораторийн шинжилгээтэй тулгана.</li>
+          </ol>
+          <p>Хүснэгтийн тун нь төслийн өгсөн протоколын дагуу харагдана. Бодит хэрэглээнд бүтээгдэхүүний баталгаажсан шошго, мэргэжилтний зааврыг дагана.</p>
         </section>
         <section class="bioscan-monitoring-plan">
-          <span class="bioscan-section-label">Пилотын хяналтын мөчлөг</span>
-          <div class="bioscan-timeline"><span>Суурь хэмжилт</span><i aria-hidden="true"></i><span>Сар бүр</span><i aria-hidden="true"></i><span>Төгсгөлийн хэмжилт</span></div>
-          <p>Нэг ижил сорьц авах зааврыг баримталж, өнгөний үр дүнг лабораторийн дүнтэй тулган тэмдэглэнэ. Төслийн баримтад энэ давтамж пилотын төлөвлөгөө гэж дурдсан.</p>
+          <span class="bioscan-section-label">ДАХИН ХЯНАХ ХУГАЦАА</span>
+          <div class="bioscan-timeline"><span>Одоогийн жишээ</span><i aria-hidden="true"></i><span>7 хоног</span><i aria-hidden="true"></i><span>Дахин хэмжих</span></div>
+          <p>Шинэ сорьцын үр дүнг өмнөх хэмжилттэй харьцуулж, өөрчлөлтийг тэмдэглээрэй.</p>
         </section>
         <details class="bioscan-evidence">
           <summary>Энэ зөвлөмжийн үндэслэл ба хязгаар</summary>
@@ -396,6 +412,11 @@ export function openHouseholdBioScanDemo() {
         <p class="bioscan-demo-disclaimer"><strong>Demo гэдгийг анхаар:</strong> апп дөрвөн булангийн тэмдгээр картыг таньж, урьдчилан тохируулсан кейс харуулсан. Картын өнгөнөөс нян, коли-титр эсвэл бодит бохирдлын түвшин хэмжээгүй. Энэ үр дүн өрхийн бүртгэлд хадгалагдахгүй.</p>
       </article>`;
       output.hidden = false;
+      output.querySelector('[data-bioscan-open-advice]').addEventListener('click', () => {
+        const advice = output.querySelector('[data-bioscan-online-advice]');
+        advice.hidden = false;
+        advice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
     };
     image.onerror = () => {
       output.innerHTML = '<div class="bioscan-demo-unread"><strong>Зургийг нээж чадсангүй</strong><p>Өөр зураг сонгоод дахин оролдоно уу.</p></div>';
