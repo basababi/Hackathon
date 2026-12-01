@@ -1,12 +1,12 @@
 import { mountHousehold } from "./home-ui.js";
-import { openHouseholdBioScanDemo, openHouseholdTest } from "./home-scan.js";
+import { openHouseholdBioScanDemo } from "./home-scan.js";
 import { readHome, householdSummary } from "./home-store.js";
 import { openFamilyExport } from "./field-report.js";
 import { enableOffline } from "./offline.js";
 
 const root = document.querySelector("#household-app");
 mountHousehold(root,{
-  onTest:openHouseholdTest,
+  onTest:openHouseholdBioScanDemo,
   onPadDemo:openHouseholdBioScanDemo,
   onExit:()=>location.assign("/"),
   onReport:()=>openFamilyExport(async()=>{

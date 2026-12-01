@@ -72,9 +72,11 @@ function testCard(summary) {
   const readings = last?.readings
     ? `Ханд · фосфат ${amounts.format(last.readings.phosphate)} mg/L · нитрат ${amounts.format(last.readings.nitrate)} mg/L · pH ${amounts.format(last.readings.ph)}`
     : null;
-  return `<section class="hh-card hh-test-card">${minititle('scan','Хашааны хөрсөө шалгах')}
-    <p>${last ? (readings || `Сүүлийн дүн <strong>${levels[last.status]}</strong>`) + ` · ${dateOf(last.date)}` : 'Иж бүрдлийн заавраар сорьц бэлтгээд, уншилтыг өнгөний лавлахаас гараар оруулна. Зургаас утга автоматаар танихгүй.'}</p>
-    <div class="hh-card-actions">${button('scan','Тест шалгах','camera','soft')}${button('pad-demo','BioScan demo уншуулах','info')}</div></section>`;
+  const previous = last ? `<p class="hh-test-previous">Өмнөх хадгалсан PAD уншилт: ${readings || levels[last.status]} · ${dateOf(last.date)}</p>` : '';
+  return `<section class="hh-card hh-test-card">${minititle('scan','BioScan demo')}
+    <p>Зориулалтын demo картыг зураг авах эсвэл оруулахад автоматаар танина. Энэ жишээ бодит хөрсний хэмжилт биш.</p>
+    ${previous}
+    <div class="hh-card-actions">${button('scan','Зураг оруулаад уншуулах','camera','soft')}</div></section>`;
 }
 
 function inventoryCard(state, summary) {
