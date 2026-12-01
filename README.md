@@ -1,4 +1,4 @@
-# TerraSense
+# ХөрсӨрх
 
 Жорлон орчмын хөрсний түргэвчилсэн био-тестийн уншилт, цэг бүрийн өөрчлөлт, био-бэлдмэлийн хэрэглээг хянах монгол хэлтэй вэб апп. Утас болон компьютерийн хөтөч дээр ажиллана.
 
@@ -60,8 +60,8 @@ npm start
 
 ## Судалгаа ба газрын зургийн эх сурвалж
 
-- **Akvo Caddisfly** утсаар уншсан тестийг байршил болон талбайн тэмдэглэлтэй холбодог. TerraSense энэ зарчмыг сорьцын өнгө, лавлах өнгө, хүний баталгаажуулсан ангиллыг нэг бүртгэлд хадгалахад ашигласан. [Akvo-ийн Мали дахь хэрэгжилт](https://akvo.org/stories/west-africa/digitising-water-quality-testing-and-monitoring-in-mali-with-somagep/)
-- **ArcGIS Field Maps** нэг объектод давтан ажиглалт холбож, талбайд офлайн ажиллах боломж олгодог. TerraSense хотын суурь зургийг апптай багцалж, цэг бүрийн уншилтын түүхийг хөтөлдөг. [ArcGIS Field Maps](https://doc.esri.com/en/arcgis-field-maps/latest/get-started/get-started.html)
+- **Akvo Caddisfly** утсаар уншсан тестийг байршил болон талбайн тэмдэглэлтэй холбодог. ХөрсӨрх энэ зарчмыг сорьцын өнгө, лавлах өнгө, хүний баталгаажуулсан ангиллыг нэг бүртгэлд хадгалахад ашигласан. [Akvo-ийн Мали дахь хэрэгжилт](https://akvo.org/stories/west-africa/digitising-water-quality-testing-and-monitoring-in-mali-with-somagep/)
+- **ArcGIS Field Maps** нэг объектод давтан ажиглалт холбож, талбайд офлайн ажиллах боломж олгодог. ХөрсӨрх хотын суурь зургийг апптай багцалж, цэг бүрийн уншилтын түүхийг хөтөлдөг. [ArcGIS Field Maps](https://doc.esri.com/en/arcgis-field-maps/latest/get-started/get-started.html)
 - Улаанбаатарын суурь зурагт OpenStreetMap, OpenFreeMap, OpenMapTiles болон Mapzen Terrain-ийн мэдээлэл ашигласан. Хотын хамрах хүрээнээс гадна болон гудамжны өндөр томруулалтад OpenStreetMap-ийн хавтанг онлайн ачаална. [OpenStreetMap attribution](https://www.openstreetmap.org/copyright) · [OpenFreeMap](https://openfreemap.org/) · [OpenMapTiles](https://openmaptiles.org/) · [Mapzen Terrain эх сурвалж](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
 - Inter фонтыг SIL Open Font License-аар багцалсан. Лиценз `assets/inter-license.txt` файлд бий.
 - Нүүрний гэр хорооллын панорам нь ImageGen-ээр бүтээсэн дүрслэл. Газрын зураг дээрх байршлын өгөгдлийн эх сурвалжийг дээр дурдсан.

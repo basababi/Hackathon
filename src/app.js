@@ -151,9 +151,9 @@ const action = (name, label, glyph, cls = "button primary") =>
 function renderFrame() {
   const page = route(),
     num = pending().length;
-  document.title = pages[page][0] + " · TerraSense";
+  document.title = pages[page][0] + " · ХөрсӨрх";
   document.querySelector("#sidebar").innerHTML =
-    `<a href="#dashboard" class="brand" aria-label="TerraSense нүүр"><img src="/assets/mark.svg" alt="" width="42" height="42"><span class="brand-lockup"><span class="brand-wordmark">Terra<span>Sense</span></span><small class="brand-caption">Хөрсний хяналт · УБ</small></span></a>
+    `<a href="#dashboard" class="brand" aria-label="ХөрсӨрх нүүр"><img src="/assets/mark.svg" alt="" width="42" height="42"><span class="brand-lockup"><span class="brand-wordmark">Хөрс<span>Өрх</span></span><small class="brand-caption">Хөрсний хяналт · УБ</small></span></a>
     <div class="side-overline">Ажлын талбар</div><nav aria-label="Үндсэн цэс">${Object.entries(
       pages,
     )
@@ -165,7 +165,7 @@ function renderFrame() {
     <div class="side-bottom"><button class="nav-item" data-action="help">${icon("help")}<span>Ашиглах заавар</span></button><button class="nav-item" data-action="settings">${icon("settings")}<span>Тохиргоо</span></button>
     <div class="workspace-info"><span class="city-icon">${icon("globe", 21)}</span><div><strong>Улаанбаатар</strong><small>Монгол Улс</small></div></div></div>`;
   document.querySelector("#topbar").innerHTML =
-    `<button class="icon-btn mobile-menu" data-action="menu" aria-label="Үндсэн цэс нээх" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button><div class="crumb">${icon("panel", 17)}<span>Ажлын талбар</span>${icon("chevron", 12)}<strong>${pages[page][0]}</strong></div><a class="mobile-brand" href="#dashboard"><img src="/assets/mark.svg" alt="" width="25" height="25">TerraSense</a>
+    `<button class="icon-btn mobile-menu" data-action="menu" aria-label="Үндсэн цэс нээх" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button><div class="crumb">${icon("panel", 17)}<span>Ажлын талбар</span>${icon("chevron", 12)}<strong>${pages[page][0]}</strong></div><a class="mobile-brand" href="#dashboard"><img src="/assets/mark.svg" alt="" width="25" height="25">ХөрсӨрх</a>
     <div class="top-right"><a class="mode" href="/" data-mode="${isShared() ? "shared" : isDemo() ? "demo" : "personal"}" aria-label="Горим сонгох нүүр рүү буцах · ${modeName()}"><span class="mode-mark" aria-hidden="true"><i></i></span><span class="mode-copy"><small>Өгөгдлийн горим</small><strong>${modeName()}</strong></span>${icon("chevron", 13)}</a><span class="top-date">${icon("calendar", 16)}${displayDate(todayKey())}</span><button class="icon-btn bell-round" data-action="notifications" aria-label="Сануулга харах">${icon("bell", 19)}${pending().some((r) => r.due <= todayKey()) ? "<i></i>" : ""}</button><button class="avatar" data-action="settings" aria-label="Ажлын орчны тохиргоо">ТС</button></div>`;
 }
 function stats() {

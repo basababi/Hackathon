@@ -39,7 +39,7 @@ try {
   await rm(output, { recursive: true });
   await rename(stage, output);
   console.log(
-    "TerraSense production files are ready in dist/. Vercel serves api/ separately.",
+    "ХөрсӨрх production files are ready in dist/. Vercel serves api/ separately.",
   );
 } finally {
   await rm(stage, { recursive: true, force: true });

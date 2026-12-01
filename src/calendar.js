@@ -46,7 +46,7 @@ export function calendarText(reminders, sites, now = new Date()) {
   const pending = reminders.filter(reminder => !reminder.done);
   if (!pending.length) return '';
   const locations = new Map(sites.map(site => [site.id, site.name]));
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TerraSense//Bio Reminders//MN', 'CALSCALE:GREGORIAN'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HursUrh//Bio Reminders//MN', 'CALSCALE:GREGORIAN'];
   for (const reminder of pending) {
     const title = escapeText(reminder.product + ' хэрэглэх');
     const instructions = escapeText(reminder.product + ' · ' + reminder.dose + ' ' + reminder.unit);
@@ -66,7 +66,7 @@ export function downloadCalendar(reminders, sites) {
   const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'terrasense-reminders.ics';
+  link.download = 'hursurh-reminders.ics';
   document.body.append(link);
   link.click();
   link.remove();

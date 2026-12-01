@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 1000 1414" role="img" aria-labelledby="title desc">
   <title id="title">BioHeal BioScan controlled demo card</title>
-  <desc id="desc">A clearly labeled synthetic demo card for testing TerraSense image recognition. It is not a real soil test.</desc>
+  <desc id="desc">A clearly labeled synthetic demo card for testing ХөрсӨрх image recognition. It is not a real soil test.</desc>
   <rect width="1000" height="1414" fill="#ffffff"/>
   <rect x="84" y="72" width="832" height="1270" rx="34" fill="#fbfcf8" stroke="#dce5dc" stroke-width="4"/>
 
@@ -10,7 +10,7 @@
   <rect x="848" y="1262" width="110" height="110" rx="4" fill="#2565d4"/>
   <rect x="42" y="1262" width="110" height="110" rx="4" fill="#efbd26"/>
 
-  <text x="500" y="147" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" letter-spacing="5" fill="#24705a">TERRASENSE · BIOHEAL</text>
+  <text x="500" y="147" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" letter-spacing="5" fill="#24705a">ХӨРСӨРХ · BIOHEAL</text>
   <text x="500" y="222" text-anchor="middle" font-family="Arial, sans-serif" font-size="53" font-weight="750" fill="#1f3b31">BioScan demo карт</text>
   <rect x="203" y="256" width="594" height="56" rx="28" fill="#fff0dc"/>
   <text x="500" y="293" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="1.4" fill="#825112">ЖИШЭЭ ӨГӨГДӨЛ · БОДИТ СОРЬЦ БИШ</text>

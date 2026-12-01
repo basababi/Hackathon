@@ -16,7 +16,7 @@
   <g transform="translate(64 48)">
     <rect width="222" height="38" rx="19" fill="#DCEBE0"/>
     <circle cx="20" cy="19" r="6" fill="#2F795C"/>
-    <text x="37" y="25" class="tiny" font-weight="750" letter-spacing="1.1">TERRASENSE · PAD</text>
+    <text x="37" y="25" class="tiny" font-weight="750" letter-spacing="1.1">ХӨРСӨРХ · PAD</text>
     <text x="0" y="105" font-size="48" font-weight="800" letter-spacing="-1.5">Зураг зөв авах заавар</text>
     <text x="0" y="151" class="body muted">PAD-ийн бодит өнгийг уншихад хэрэгтэй лавлах ба сорьцыг</text>
     <text x="0" y="181" class="body muted">нэг кадрт, ижил гэрэлд оруулна.</text>

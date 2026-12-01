@@ -57,8 +57,8 @@ export function parseBackup(json) {
   checkSize(json);
   let file;
   try { file = JSON.parse(json.replace(/^\uFEFF/, '')); }
-  catch { throw issue('INVALID', 'JSON файлыг уншиж чадсангүй. TerraSense нөөц файл сонгоно уу.'); }
-  if (file?.format !== format) throw issue('FORMAT', '«Миний бүртгэл» орчноос татсан TerraSense нөөц файл сонгоно уу.');
+  catch { throw issue('INVALID', 'JSON файлыг уншиж чадсангүй. ХөрсӨрх нөөц файл сонгоно уу.'); }
+  if (file?.format !== format) throw issue('FORMAT', '«Миний бүртгэл» орчноос татсан ХөрсӨрх нөөц файл сонгоно уу.');
   if (file.version !== version) throw issue('VERSION', 'Нөөц файлын энэ хувилбарыг нээхийн тулд аппыг шинэчилнэ үү.');
   if (!allowedFields(file, ['format', 'version', 'exportedAt', 'data']) || !validTimestamp(file.exportedAt)) {
     throw issue('INVALID', 'Файлын бүтэц эсвэл нөөцөлсөн огноо буруу байна.');
@@ -120,7 +120,7 @@ function download(json) {
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'TerraSense-' + todayKey() + '-backup.json';
+  link.download = 'HursUrh-' + todayKey() + '-backup.json';
   document.body.append(link);
   try { link.click(); }
   finally {

@@ -95,7 +95,7 @@ export function exportCsv(rows, sites) {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = "TerraSense-" + todayKey() + ".csv";
+  a.download = "HursUrh-" + todayKey() + ".csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
