@@ -249,3 +249,138 @@ export function openHouseholdPadDemo() {
   });
   return dialog;
 }
+
+function colorLabel(r, g, b) {
+  if (r > 105 && r > g * 1.32 && r > b * 1.24) return 1;
+  if (g > 82 && g > r * 1.22 && g > b * 1.08) return 2;
+  if (b > 92 && b > r * 1.22 && b > g * 1.08) return 3;
+  if (r > 105 && g > 95 && b < Math.min(r, g) * 0.72 && Math.abs(r - g) < 110) return 4;
+  return 0;
+}
+
+function detectBioScanDemoCard(image) {
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 600 / Math.max(image.naturalWidth, image.naturalHeight));
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+  const width = canvas.width;
+  const height = canvas.height;
+  const labels = new Uint8Array(width * height);
+  for (let i = 0, p = 0; i < labels.length; i++, p += 4) {
+    labels[i] = colorLabel(data[p], data[p + 1], data[p + 2]);
+  }
+
+  const visited = new Uint8Array(labels.length);
+  const queue = new Int32Array(labels.length);
+  const markers = [];
+  const minimumArea = Math.max(36, Math.floor(labels.length * 0.00012));
+  for (let color = 1; color <= 4; color++) {
+    let largest = null;
+    for (let start = 0; start < labels.length; start++) {
+      if (labels[start] !== color || visited[start]) continue;
+      let head = 0, tail = 0, sumX = 0, sumY = 0;
+      queue[tail++] = start;
+      visited[start] = 1;
+      while (head < tail) {
+        const index = queue[head++];
+        const x = index % width;
+        const y = Math.floor(index / width);
+        sumX += x; sumY += y;
+        const addNeighbor = next => {
+          if (next < 0 || next >= labels.length || visited[next] || labels[next] !== color) return;
+          visited[next] = 1;
+          queue[tail++] = next;
+        };
+        if (x > 0) addNeighbor(index - 1);
+        if (x < width - 1) addNeighbor(index + 1);
+        if (y > 0) addNeighbor(index - width);
+        if (y < height - 1) addNeighbor(index + width);
+      }
+      if (!largest || tail > largest.area) largest = { color, area: tail, x: sumX / tail, y: sumY / tail };
+    }
+    if (!largest || largest.area < minimumArea) return false;
+    markers.push(largest);
+  }
+
+  const center = markers.reduce((point, marker) => ({ x: point.x + marker.x / 4, y: point.y + marker.y / 4 }), { x: 0, y: 0 });
+  const ordered = [...markers].sort((a, b) => Math.atan2(a.y - center.y, a.x - center.x) - Math.atan2(b.y - center.y, b.x - center.x));
+  const area = Math.abs(ordered.reduce((sum, point, index) => {
+    const next = ordered[(index + 1) % ordered.length];
+    return sum + point.x * next.y - next.x * point.y;
+  }, 0)) / 2;
+  if (area < labels.length * 0.035) return false;
+  const sequence = ordered.map(marker => marker.color).join('');
+  return ['1234', '2341', '3412', '4123', '1432', '4321', '3214', '2143'].includes(sequence);
+}
+
+export function openHouseholdBioScanDemo() {
+  const body = `<aside class="pad-demo-notice bioscan-demo-notice">
+      <strong>ХЯНАЛТТАЙ DEMO СОРЬЦ · ЖИНХЭНЭ ХӨРСНИЙ ХЭМЖИЛТ БИШ</strong>
+      <p>Энэ нэг хэвлэмэл картыг уншиж, BioScan-ийн үр дүнгийн дэлгэцийг үзүүлнэ. Картын өнгө нь лабораториор баталгаажсан хэмжилт биш бөгөөд бодит сорьцын шинжилгээ гэж тайлагнахгүй.</p>
+    </aside>
+    <a class="bioscan-demo-print" href="/assets/bioscan-demo-card.svg" target="_blank" rel="noopener">BioScan demo картаа нээж хэвлэх ↗</a>
+    <div class="bioscan-demo-actions">
+      <label class="wf-btn bioscan-demo-pick">${icon('camera', 19)}Камераар зураг авах<input data-bioscan-camera type="file" accept="image/*" capture="environment"></label>
+      <label class="wf-btn bioscan-demo-pick">${icon('upload', 19)}Зураг сонгох<input data-bioscan-upload type="file" accept="image/*"></label>
+    </div>
+    <p class="pad-demo-instruction">Картаа бүхэлд нь дөрвөн өнгөт булангийн тэмдэгтэй нь зурагт багтаана. Энэ demo карт танигдвал үр дүн дэлгэцэнд шууд гарна.</p>
+    <figure class="bioscan-demo-preview" data-bioscan-preview hidden><img alt="Уншуулсан BioScan demo карт" data-bioscan-image></figure>
+    <section class="bioscan-demo-output" data-bioscan-output aria-live="polite" hidden></section>`;
+  const { dialog, form, showError } = openDialog(
+    'BioScan · хяналттай demo',
+    'Нэг тусгай demo картыг утсаар уншуулна',
+    'scan',
+    body,
+    '<button class="wf-btn" type="button" data-wf="cancel">Хаах</button>',
+  );
+  dialog.classList.add('hs-dialog', 'pad-demo-dialog', 'bioscan-demo-dialog');
+  const preview = form.querySelector('[data-bioscan-preview]');
+  const image = form.querySelector('[data-bioscan-image]');
+  const output = form.querySelector('[data-bioscan-output]');
+  let objectUrl = '';
+  const onFile = file => {
+    if (!file || !file.type.startsWith('image/')) {
+      showError('Зургийн файл сонгоно уу.');
+      return;
+    }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    showError('');
+    preview.hidden = false;
+    output.hidden = true;
+    image.onload = () => {
+      if (!detectBioScanDemoCard(image)) {
+        output.innerHTML = '<div class="bioscan-demo-unread"><strong>Demo карт танигдсангүй</strong><p>Картаа бүтнээр нь, дөрвөн өнгөт булангийн тэмдэгтэй нь кадрт багтаан дахин авна уу.</p></div>';
+        output.hidden = false;
+        return;
+      }
+      output.innerHTML = `<div class="bioscan-demo-result">
+        <div class="bioscan-demo-result-head"><span>ЖИШЭЭ АНГИЛАЛ · УЛААН</span><strong>Өндөр эрсдэлийн demo кейс</strong><small>Уншсан зүйл: BioScan demo карт · preset сценар</small></div>
+        <section><h3>Дараагийн алхам</h3><ol>
+          <li>Бодит дүн гаргахын тулд BioScan-ийн баталгаажсан иж бүрдэл, сорьц авах протокол бэлэн байх шаардлагатай.</li>
+          <li>Өнгөний босгыг лабораторийн коли-титрийн дүнтэй баталгаажуулсны дараа л бодит бохирдлын ангилал өгнө.</li>
+          <li>BioHeal-ийн тунг demo картаар тогтоохгүй; зөвхөн баталгаажсан бүтээгдэхүүний шошго, зааврыг дагана.</li>
+          <li>Demo-д нэг картаар нэг жишээ кейс харуулна. Бодит сорьцод хэрэглэх картын тоог баталгаажсан сорьц авах протоколоор тогтооно.</li>
+        </ol></section>
+        <p class="bioscan-demo-disclaimer">Энэ нь картаас хэмжсэн нянгийн тоо биш. Зөвхөн нэг demo картыг таньж, урьдчилан тохируулсан жишээ үр дүн харуулж байна. Demo-г өрхийн бодит бүртгэлд хадгалахгүй.</p>
+      </div>`;
+      output.hidden = false;
+    };
+    image.onerror = () => {
+      output.innerHTML = '<div class="bioscan-demo-unread"><strong>Зургийг нээж чадсангүй</strong><p>Өөр зураг сонгоод дахин оролдоно уу.</p></div>';
+      output.hidden = false;
+    };
+    image.src = objectUrl;
+  };
+  for (const input of [form.querySelector('[data-bioscan-camera]'), form.querySelector('[data-bioscan-upload]')]) {
+    input.addEventListener('change', event => {
+      onFile(event.currentTarget.files?.[0]);
+      event.currentTarget.value = '';
+    });
+  }
+  dialog.addEventListener('close', () => { if (objectUrl) URL.revokeObjectURL(objectUrl); }, { once: true });
+  return dialog;
+}

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 1000 1414" role="img" aria-labelledby="title desc">
+  <title id="title">BioHeal BioScan controlled demo card</title>
+  <desc id="desc">A clearly labeled synthetic demo card for testing TerraSense image recognition. It is not a real soil test.</desc>
+  <rect width="1000" height="1414" fill="#ffffff"/>
+  <rect x="84" y="72" width="832" height="1270" rx="34" fill="#fbfcf8" stroke="#dce5dc" stroke-width="4"/>
+
+  <!-- Four solid fiducial colors let the demo recognize this one printed card. -->
+  <rect x="42" y="42" width="110" height="110" rx="4" fill="#df3d36"/>
+  <rect x="848" y="42" width="110" height="110" rx="4" fill="#168754"/>
+  <rect x="848" y="1262" width="110" height="110" rx="4" fill="#2565d4"/>
+  <rect x="42" y="1262" width="110" height="110" rx="4" fill="#efbd26"/>
+
+  <text x="500" y="147" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" letter-spacing="5" fill="#24705a">TERRASENSE · BIOHEAL</text>
+  <text x="500" y="222" text-anchor="middle" font-family="Arial, sans-serif" font-size="53" font-weight="750" fill="#1f3b31">BioScan demo карт</text>
+  <rect x="203" y="256" width="594" height="56" rx="28" fill="#fff0dc"/>
+  <text x="500" y="293" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="1.4" fill="#825112">ЖИШЭЭ ӨГӨГДӨЛ · БОДИТ СОРЬЦ БИШ</text>
+
+  <rect x="154" y="358" width="692" height="370" rx="26" fill="#ffffff" stroke="#d9e3d9" stroke-width="3"/>
+  <text x="500" y="413" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#35594a">НЭГ УРЬДЧИЛАН ТОХИРУУЛСАН DEMO КЕЙС</text>
+  <text x="500" y="457" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" fill="#68786e">Сорьцын урвалын өнгөний жишээ</text>
+  <rect x="455" y="490" width="90" height="90" rx="15" fill="#df3d36" stroke="#a82f2a" stroke-width="3"/>
+  <text x="500" y="619" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#873e32">УЛААН · DEMO АНГИЛАЛ</text>
+  <text x="500" y="661" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" fill="#68786e">Энэ өнгө нь нянгийн хэмжилт биш.</text>
+
+  <text x="500" y="800" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" font-weight="700" fill="#1f3b31">Апп дээр юу харагдах вэ?</text>
+  <g font-family="Arial, sans-serif" fill="#43584d" font-size="21">
+    <circle cx="205" cy="858" r="7" fill="#24705a"/><text x="228" y="866">Зориулалтын demo картыг зургаас танина.</text>
+    <circle cx="205" cy="911" r="7" fill="#24705a"/><text x="228" y="919">Урьдчилан тохируулсан жишээ ангилал харуулна.</text>
+    <circle cx="205" cy="964" r="7" fill="#24705a"/><text x="228" y="972">Бодит BioScan сорьцын дүн гэж хадгалахгүй.</text>
+  </g>
+
+  <rect x="154" y="1032" width="692" height="190" rx="20" fill="#edf4ee"/>
+  <text x="194" y="1083" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#315744">Хэвлэх ба уншуулах</text>
+  <text x="194" y="1128" font-family="Arial, sans-serif" font-size="18" fill="#43584d">1. Картыг бүтнээр нь хэвлэж, дөрвөн өнгөт буланг бүү тайр.</text>
+  <text x="194" y="1168" font-family="Arial, sans-serif" font-size="18" fill="#43584d">2. Утасны камераар бүтэн картыг кадрт багтаан зурагла.</text>
+  <text x="194" y="1208" font-family="Arial, sans-serif" font-size="18" fill="#43584d">3. “Demo сорьц · лабораторийн баталгаагүй” гэдгийг тайлбарла.</text>
+
+  <text x="500" y="1280" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#7b887f">Туршилтын интерфэйсийг үзүүлэх зориулалттай · Биологийн шинжилгээ биш</text>
+</svg>

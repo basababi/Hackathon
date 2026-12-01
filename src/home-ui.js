@@ -74,7 +74,7 @@ function testCard(summary) {
     : null;
   return `<section class="hh-card hh-test-card">${minititle('scan','Хашааны хөрсөө шалгах')}
     <p>${last ? (readings || `Сүүлийн дүн <strong>${levels[last.status]}</strong>`) + ` · ${dateOf(last.date)}` : 'Иж бүрдлийн заавраар сорьц бэлтгээд, уншилтыг өнгөний лавлахаас гараар оруулна. Зургаас утга автоматаар танихгүй.'}</p>
-    <div class="hh-card-actions">${button('scan','Тест шалгах','camera','soft')}${button('pad-demo','Жишээ уншилт','info')}</div></section>`;
+    <div class="hh-card-actions">${button('scan','Тест шалгах','camera','soft')}${button('pad-demo','BioScan demo уншуулах','info')}</div></section>`;
 }
 
 function inventoryCard(state, summary) {
