@@ -251,20 +251,32 @@ export function openHouseholdPadDemo() {
 }
 
 function colorLabel(r, g, b) {
-  if (r > 105 && r > g * 1.32 && r > b * 1.24) return 1;
-  if (g > 82 && g > r * 1.22 && g > b * 1.08) return 2;
-  if (b > 92 && b > r * 1.22 && b > g * 1.08) return 3;
-  if (r > 105 && g > 95 && b < Math.min(r, g) * 0.72 && Math.abs(r - g) < 110) return 4;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  if (max < 42 || delta / max < 0.28) return 0;
+  let hue;
+  if (max === r) hue = 60 * (((g - b) / delta) % 6);
+  else if (max === g) hue = 60 * ((b - r) / delta + 2);
+  else hue = 60 * ((r - g) / delta + 4);
+  if (hue < 0) hue += 360;
+  if (hue < 28 || hue >= 335) return 1;
+  if (hue >= 25 && hue < 70) return 4;
+  if (hue >= 68 && hue < 168) return 2;
+  if (hue >= 165 && hue <= 280) return 3;
   return 0;
 }
 
-function detectBioScanDemoCard(image) {
+function detectBioScanDemoCard(source, maxSide = 600) {
+  const sourceWidth = source.videoWidth || source.naturalWidth || source.width;
+  const sourceHeight = source.videoHeight || source.naturalHeight || source.height;
+  if (!sourceWidth || !sourceHeight) return false;
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 600 / Math.max(image.naturalWidth, image.naturalHeight));
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const scale = Math.min(1, maxSide / Math.max(sourceWidth, sourceHeight));
+  canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+  canvas.height = Math.max(1, Math.round(sourceHeight * scale));
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
   const width = canvas.width;
   const height = canvas.height;
@@ -323,10 +335,16 @@ export function openHouseholdBioScanDemo() {
     </aside>
     <a class="bioscan-demo-print" href="/assets/bioscan-demo-card.svg" target="_blank" rel="noopener">BioScan demo картаа нээж хэвлэх ↗</a>
     <div class="bioscan-demo-actions">
-      <label class="wf-btn bioscan-demo-pick">${icon('camera', 19)}Камераар зураг авах<input data-bioscan-camera type="file" accept="image/*" capture="environment"></label>
+      <button class="wf-btn bioscan-demo-camera" type="button" data-bioscan-start>${icon('camera', 19)}Камераар шууд уншуулах</button>
       <label class="wf-btn bioscan-demo-pick">${icon('upload', 19)}Зураг сонгох<input data-bioscan-upload type="file" accept="image/*"></label>
     </div>
-    <p class="pad-demo-instruction">Картаа бүхэлд нь дөрвөн өнгөт булангийн тэмдэгтэй нь зурагт багтаана. Энэ demo карт танигдвал үр дүн дэлгэцэнд шууд гарна.</p>
+    <input data-bioscan-camera type="file" accept="image/*" capture="environment" hidden>
+    <div class="bioscan-live-wrap" data-bioscan-live-wrap hidden>
+      <div class="bioscan-live-stage"><video data-bioscan-live-video muted playsinline></video><div class="bioscan-live-guide"><span>Картаа бүтнээр нь хүрээнд багтаа</span></div></div>
+      <p class="bioscan-live-status" data-bioscan-camera-status aria-live="polite">Камерын дүрсийг хүлээж байна…</p>
+      <button class="wf-btn bioscan-native-fallback" data-bioscan-native-open type="button" hidden>Утасны camera-р зураг авах</button>
+      <button class="wf-text-button bioscan-stop-camera" data-bioscan-stop type="button">Камерыг зогсоох</button>
+    </div>
     <figure class="bioscan-demo-preview" data-bioscan-preview hidden><img alt="Уншуулсан BioScan demo карт" data-bioscan-image></figure>
     <section class="bioscan-demo-output" data-bioscan-output aria-live="polite" hidden></section>`;
   const { dialog, form, showError } = openDialog(
@@ -340,12 +358,36 @@ export function openHouseholdBioScanDemo() {
   const preview = form.querySelector('[data-bioscan-preview]');
   const image = form.querySelector('[data-bioscan-image]');
   const output = form.querySelector('[data-bioscan-output]');
+  const liveWrap = form.querySelector('[data-bioscan-live-wrap]');
+  const liveVideo = form.querySelector('[data-bioscan-live-video]');
+  const cameraStatus = form.querySelector('[data-bioscan-camera-status]');
+  const nativeOpen = form.querySelector('[data-bioscan-native-open]');
+  let liveStream = null;
+  let cameraFrame = 0;
+  let cameraRun = 0;
   let objectUrl = '';
+  const stopLiveCamera = () => {
+    cameraRun++;
+    if (cameraFrame) cancelAnimationFrame(cameraFrame);
+    cameraFrame = 0;
+    liveStream?.getTracks().forEach(track => track.stop());
+    liveStream = null;
+    liveVideo.pause();
+    liveVideo.srcObject = null;
+    liveWrap.hidden = true;
+    startButton.disabled = false;
+  };
   const onFile = file => {
-    if (!file || !file.type.startsWith('image/')) {
+    if (!file) return;
+    if (!file.type?.startsWith('image/')) {
       showError('Зургийн файл сонгоно уу.');
       return;
     }
+    if (file.size > 20 * 1024 * 1024) {
+      showError('20 МБ хүртэл хэмжээтэй зураг сонгоно уу.');
+      return;
+    }
+    stopLiveCamera();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(file);
     showError('');
@@ -403,12 +445,134 @@ export function openHouseholdBioScanDemo() {
     };
     image.src = objectUrl;
   };
-  for (const input of [form.querySelector('[data-bioscan-camera]'), form.querySelector('[data-bioscan-upload]')]) {
-    input.addEventListener('change', event => {
-      onFile(event.currentTarget.files?.[0]);
-      event.currentTarget.value = '';
-    });
-  }
-  dialog.addEventListener('close', () => { if (objectUrl) URL.revokeObjectURL(objectUrl); }, { once: true });
+  const cameraInput = form.querySelector('[data-bioscan-camera]');
+  const uploadInput = form.querySelector('[data-bioscan-upload]');
+  const startButton = form.querySelector('[data-bioscan-start]');
+  const stopButton = form.querySelector('[data-bioscan-stop]');
+  const finishLiveScan = () => {
+    const width = liveVideo.videoWidth;
+    const height = liveVideo.videoHeight;
+    if (!width || !height) return;
+    const scale = Math.min(1, 1400 / Math.max(width, height));
+    const snapshot = document.createElement('canvas');
+    snapshot.width = Math.max(1, Math.round(width * scale));
+    snapshot.height = Math.max(1, Math.round(height * scale));
+    snapshot.getContext('2d').drawImage(liveVideo, 0, 0, snapshot.width, snapshot.height);
+    stopLiveCamera();
+    showError('');
+    preview.hidden = false;
+    output.hidden = true;
+    image.src = snapshot.toDataURL('image/jpeg', 0.94);
+  };
+  const startLiveCamera = async () => {
+    stopLiveCamera();
+    showError('');
+    preview.hidden = true;
+    output.hidden = true;
+    liveWrap.hidden = false;
+    nativeOpen.hidden = true;
+    cameraStatus.textContent = 'Камерын зөвшөөрөл хүлээж байна…';
+    const run = cameraRun;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      cameraStatus.textContent = 'Энэ browser live camera-г дэмжихгүй байна. Доорх утасны camera сонголтыг ашиглана уу.';
+      nativeOpen.hidden = false;
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+      });
+      if (!dialog.open || run !== cameraRun) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      liveStream = stream;
+      liveVideo.srcObject = stream;
+      const videoTrack = stream.getVideoTracks()[0];
+      try {
+        const focusModes = videoTrack?.getCapabilities?.().focusMode;
+        if (focusModes?.includes('continuous')) {
+          await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+        }
+      } catch { /* Continuous autofocus is optional and not supported by every mobile browser. */ }
+      await liveVideo.play();
+      if (run !== cameraRun) return;
+      startButton.disabled = true;
+      cameraStatus.textContent = 'Картаа бүтнээр нь хүрээнд багтаа. Апп автоматаар танина.';
+      const startedAt = performance.now();
+      let lastScanAt = 0;
+      let lastHintAt = 0;
+      let stableFrames = 0;
+      let fallbackShown = false;
+      const scanFrame = now => {
+        if (run !== cameraRun || !liveStream) return;
+        if (liveVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && now - lastScanAt >= 300) {
+          lastScanAt = now;
+          const detected = detectBioScanDemoCard(liveVideo, 420);
+          stableFrames = detected ? stableFrames + 1 : 0;
+          if (stableFrames >= 3) {
+            cameraStatus.textContent = 'Demo карт танигдлаа. Үр дүнг бэлдэж байна…';
+            cameraFrame = 0;
+            finishLiveScan();
+            return;
+          }
+          if (now - lastHintAt > 1800) {
+            cameraStatus.textContent = detected
+              ? `Карт харагдлаа · хөдөлгөөнгүй барина уу (${stableFrames}/3)`
+              : now - startedAt > 18000
+                ? 'Одоогоор танигдсангүй. Дөрвөн буланг бүтэн харуулж, сүүдэр болон гялбааг багасгана уу.'
+                : 'Дөрвөн өнгөт буланг бүтнээр нь харуулж, гэрэл жигд байлгана уу.';
+            if (!detected && now - startedAt > 12000 && !fallbackShown) {
+              nativeOpen.hidden = false;
+              fallbackShown = true;
+            }
+            lastHintAt = now;
+          }
+        }
+        cameraFrame = requestAnimationFrame(scanFrame);
+      };
+      cameraFrame = requestAnimationFrame(scanFrame);
+    } catch (error) {
+      if (run !== cameraRun) return;
+      liveStream?.getTracks().forEach(track => track.stop());
+      liveStream = null;
+      liveVideo.srcObject = null;
+      startButton.disabled = false;
+      const messages = {
+        NotAllowedError: 'Камерын зөвшөөрөл хаалттай байна. Messenger/browser-ийн site settings-ээс camera-г зөвшөөрөх эсвэл доорх утасны camera сонголтыг дарна уу.',
+        NotFoundError: 'Ашиглах камер олдсонгүй. Зураг сонгох сонголтыг ашиглана уу.',
+        NotReadableError: 'Камер өөр апп-д ашиглагдаж байна. Бусад camera аппыг хаагаад дахин оролдоно уу.',
+        SecurityError: 'Энэ browser camera-д хандахыг хориглолоо. Хуудсыг HTTPS холбоосоор нээх эсвэл зураг оруулна уу.',
+      };
+      cameraStatus.textContent = messages[error?.name] || 'Live camera нээгдсэнгүй. Доорх утасны camera сонголт эсвэл зураг оруулахыг ашиглана уу.';
+      nativeOpen.hidden = false;
+    }
+  };
+  startButton.addEventListener('click', startLiveCamera);
+  stopButton.addEventListener('click', () => {
+    stopLiveCamera();
+    startButton.disabled = false;
+    nativeOpen.hidden = true;
+    cameraStatus.textContent = 'Камер зогслоо. Камераа дахин асаах эсвэл зураг сонгож болно.';
+    liveWrap.hidden = false;
+  });
+  nativeOpen.addEventListener('click', () => {
+    stopLiveCamera();
+    cameraInput.click();
+  });
+  cameraInput.addEventListener('change', event => {
+    onFile(event.currentTarget.files?.[0]);
+    event.currentTarget.value = '';
+  });
+  uploadInput.addEventListener('click', stopLiveCamera);
+  uploadInput.addEventListener('change', event => {
+    onFile(event.currentTarget.files?.[0]);
+    event.currentTarget.value = '';
+  });
+  dialog.addEventListener('close', () => {
+    stopLiveCamera();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }, { once: true });
   return dialog;
 }
