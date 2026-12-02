@@ -250,70 +250,225 @@ export function openHouseholdPadDemo() {
   return dialog;
 }
 
-function colorLabel(r, g, b) {
-  if (r > 105 && r > g * 1.32 && r > b * 1.24) return 1;
-  if (g > 82 && g > r * 1.22 && g > b * 1.08) return 2;
-  if (b > 92 && b > r * 1.22 && b > g * 1.08) return 3;
-  if (r > 105 && g > 95 && b < Math.min(r, g) * 0.72 && Math.abs(r - g) < 110) return 4;
+function estimateWhiteGains(data) {
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let count = 0;
+  const total = data.length / 4;
+  const step = Math.max(1, Math.floor(total / 4000)) * 4;
+  for (let p = 0; p < data.length; p += step) {
+    const r = data[p];
+    const g = data[p + 1];
+    const b = data[p + 2];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    if (max >= 85 && max - min <= max * 0.38) {
+      sumR += r;
+      sumG += g;
+      sumB += b;
+      count++;
+    }
+  }
+  if (count < 16) return [1, 1, 1];
+  const avgR = sumR / count;
+  const avgG = sumG / count;
+  const avgB = sumB / count;
+  const target = Math.min(240, Math.max(avgR, avgG, avgB, 195));
+  const clampGain = (value) => Math.min(2.2, Math.max(0.85, target / Math.max(1, value)));
+  return [clampGain(avgR), clampGain(avgG), clampGain(avgB)];
+}
+
+export function colorLabel(r, g, b) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  if (max < 46 || delta < 18) return 0;
+  const sat = delta / max;
+  if (sat < 0.22) return 0;
+  let hue;
+  if (max === r) hue = 60 * (((g - b) / delta) % 6);
+  else if (max === g) hue = 60 * ((b - r) / delta + 2);
+  else hue = 60 * ((r - g) / delta + 4);
+  if (hue < 0) hue += 360;
+
+  if ((hue >= 332 || hue <= 16) && sat >= 0.28 && r >= 68 && r - g >= 16 && r - b >= 16) return 1;
+  if (hue >= 88 && hue <= 178 && sat >= 0.22 && g >= 52 && g - r >= 12) return 2;
+  if (hue >= 186 && hue <= 256 && sat >= 0.24 && b >= 56 && b - r >= 14) return 3;
+  if (hue >= 24 && hue <= 68 && sat >= 0.3 && r >= 80 && g >= 68 && Math.min(r, g) - b >= 20) return 4;
   return 0;
 }
 
-function detectBioScanDemoCard(image) {
-  const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 600 / Math.max(image.naturalWidth, image.naturalHeight));
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-  const width = canvas.width;
-  const height = canvas.height;
-  const labels = new Uint8Array(width * height);
-  for (let i = 0, p = 0; i < labels.length; i++, p += 4) {
-    labels[i] = colorLabel(data[p], data[p + 1], data[p + 2]);
+const validSequences = new Set(['1234', '2341', '3412', '4123', '1432', '4321', '3214', '2143']);
+
+function isConvexQuad(points) {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % 4];
+    const c = points[(i + 2) % 4];
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(cross) < 1) return false;
+    const currentSign = cross > 0 ? 1 : -1;
+    if (sign && currentSign !== sign) return false;
+    sign = currentSign;
+  }
+  return true;
+}
+
+function quadMatchesCardInterior(data, width, height, ordered, gains) {
+  const [gR, gG, gB] = gains;
+  let lightSamples = 0;
+  const probes = [
+    [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75],
+    [0.5, 0.2], [0.5, 0.8], [0.22, 0.5], [0.78, 0.5],
+  ];
+  for (const [u, v] of probes) {
+    const topX = ordered[0].x + (ordered[1].x - ordered[0].x) * u;
+    const topY = ordered[0].y + (ordered[1].y - ordered[0].y) * u;
+    const botX = ordered[3].x + (ordered[2].x - ordered[3].x) * u;
+    const botY = ordered[3].y + (ordered[2].y - ordered[3].y) * u;
+    const x = Math.min(width - 1, Math.max(0, Math.round(topX + (botX - topX) * v)));
+    const y = Math.min(height - 1, Math.max(0, Math.round(topY + (botY - topY) * v)));
+    const p = (y * width + x) * 4;
+    const r = Math.min(255, data[p] * gR);
+    const g = Math.min(255, data[p + 1] * gG);
+    const b = Math.min(255, data[p + 2] * gB);
+    if ((r + g + b) / 3 >= 85) lightSamples++;
+  }
+  return lightSamples >= 3;
+}
+
+export function detectBioScanPixels(data, width, height) {
+  const totalPixels = width * height;
+  if (totalPixels < 64) return false;
+  const gains = estimateWhiteGains(data);
+  const [gR, gG, gB] = gains;
+  const labels = new Uint8Array(totalPixels);
+  for (let i = 0, p = 0; i < totalPixels; i++, p += 4) {
+    const r = Math.min(255, Math.round(data[p] * gR));
+    const g = Math.min(255, Math.round(data[p + 1] * gG));
+    const b = Math.min(255, Math.round(data[p + 2] * gB));
+    labels[i] = colorLabel(r, g, b);
   }
 
-  const visited = new Uint8Array(labels.length);
-  const queue = new Int32Array(labels.length);
-  const markers = [];
-  const minimumArea = Math.max(36, Math.floor(labels.length * 0.00012));
-  for (let color = 1; color <= 4; color++) {
-    let largest = null;
-    for (let start = 0; start < labels.length; start++) {
-      if (labels[start] !== color || visited[start]) continue;
-      let head = 0, tail = 0, sumX = 0, sumY = 0;
-      queue[tail++] = start;
-      visited[start] = 1;
-      while (head < tail) {
-        const index = queue[head++];
-        const x = index % width;
-        const y = Math.floor(index / width);
-        sumX += x; sumY += y;
-        const addNeighbor = next => {
-          if (next < 0 || next >= labels.length || visited[next] || labels[next] !== color) return;
+  const visited = new Uint8Array(totalPixels);
+  const queue = new Int32Array(totalPixels);
+  const byColor = [[], [], [], [], []];
+  const minimumArea = Math.max(20, Math.floor(totalPixels * 0.00007));
+
+  for (let start = 0; start < totalPixels; start++) {
+    const color = labels[start];
+    if (!color || visited[start]) continue;
+    let head = 0;
+    let tail = 0;
+    let sumX = 0;
+    let sumY = 0;
+    let minX = width;
+    let maxX = 0;
+    let minY = height;
+    let maxY = 0;
+    queue[tail++] = start;
+    visited[start] = 1;
+    while (head < tail) {
+      const index = queue[head++];
+      const x = index % width;
+      const y = (index - x) / width;
+      sumX += x;
+      sumY += y;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        const row = ny * width;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          const next = row + nx;
+          if (visited[next] || labels[next] !== color) continue;
           visited[next] = 1;
           queue[tail++] = next;
-        };
-        if (x > 0) addNeighbor(index - 1);
-        if (x < width - 1) addNeighbor(index + 1);
-        if (y > 0) addNeighbor(index - width);
-        if (y < height - 1) addNeighbor(index + width);
+        }
       }
-      if (!largest || tail > largest.area) largest = { color, area: tail, x: sumX / tail, y: sumY / tail };
     }
-    if (!largest || largest.area < minimumArea) return false;
-    markers.push(largest);
+    if (tail < minimumArea) continue;
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    const aspect = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh));
+    const fill = tail / (bw * bh);
+    if (aspect > 3.6 || fill < 0.25) continue;
+    byColor[color].push({ color, area: tail, x: sumX / tail, y: sumY / tail });
   }
 
-  const center = markers.reduce((point, marker) => ({ x: point.x + marker.x / 4, y: point.y + marker.y / 4 }), { x: 0, y: 0 });
-  const ordered = [...markers].sort((a, b) => Math.atan2(a.y - center.y, a.x - center.x) - Math.atan2(b.y - center.y, b.x - center.x));
-  const area = Math.abs(ordered.reduce((sum, point, index) => {
-    const next = ordered[(index + 1) % ordered.length];
-    return sum + point.x * next.y - next.x * point.y;
-  }, 0)) / 2;
-  if (area < labels.length * 0.035) return false;
-  const sequence = ordered.map(marker => marker.color).join('');
-  return ['1234', '2341', '3412', '4123', '1432', '4321', '3214', '2143'].includes(sequence);
+  for (let color = 1; color <= 4; color++) {
+    if (!byColor[color].length) return false;
+    byColor[color].sort((a, b) => b.area - a.area);
+    if (byColor[color].length > 6) byColor[color].length = 6;
+  }
+
+  for (const m1 of byColor[1]) {
+    for (const m2 of byColor[2]) {
+      for (const m3 of byColor[3]) {
+        for (const m4 of byColor[4]) {
+          const markers = [m1, m2, m3, m4];
+          const maxArea = Math.max(m1.area, m2.area, m3.area, m4.area);
+          const minArea = Math.min(m1.area, m2.area, m3.area, m4.area);
+          if (maxArea / minArea > 10) continue;
+
+          const center = {
+            x: (m1.x + m2.x + m3.x + m4.x) / 4,
+            y: (m1.y + m2.y + m3.y + m4.y) / 4,
+          };
+          const ordered = [...markers].sort(
+            (a, b) => Math.atan2(a.y - center.y, a.x - center.x) - Math.atan2(b.y - center.y, b.x - center.x),
+          );
+          const sequence = ordered.map(marker => marker.color).join('');
+          if (!validSequences.has(sequence)) continue;
+          if (!isConvexQuad(ordered)) continue;
+
+          const quadArea = Math.abs(ordered.reduce((sum, point, index) => {
+            const next = ordered[(index + 1) % 4];
+            return sum + point.x * next.y - next.x * point.y;
+          }, 0)) / 2;
+          if (quadArea < totalPixels * 0.015) continue;
+          if (maxArea > quadArea * 0.45) continue;
+
+          const edges = ordered.map((point, index) => {
+            const next = ordered[(index + 1) % 4];
+            return Math.hypot(next.x - point.x, next.y - point.y);
+          });
+          if (Math.min(...edges) / Math.max(...edges) < 0.25) continue;
+          if (!quadMatchesCardInterior(data, width, height, ordered, gains)) continue;
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function captureCanvas(source) {
+  const sourceWidth = source.videoWidth || source.naturalWidth || source.width;
+  const sourceHeight = source.videoHeight || source.naturalHeight || source.height;
+  if (!sourceWidth || !sourceHeight) return null;
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 840 / Math.max(sourceWidth, sourceHeight));
+  canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+  canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function detectBioScanDemoCard(source) {
+  const canvas = captureCanvas(source);
+  if (!canvas) return false;
+  const { data } = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+  return detectBioScanPixels(data, canvas.width, canvas.height);
 }
 
 function formatBioScanTime(date = new Date()) {
@@ -538,6 +693,8 @@ function bioscanResultMarkup(scanTime) {
     <p class="bioscan-demo-disclaimer"><strong>Demo хязгаар:</strong> Камер картын тэмдэглэгээг таньсан. Дээрх 3-р түвшин, лавлах хүрээ болон хэрэглэх хуваарь нь жишээ мэдээлэл юм.</p>
   </article>`;
 }
+const uploadGlyph = '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
+
 export function openHouseholdBioScanDemo() {
   const body = `<aside class="pad-demo-notice bioscan-demo-notice">
       <strong>DEMO КАРТ · БОДИТ ХӨРСНИЙ ХЭМЖИЛТ БИШ</strong>
@@ -545,8 +702,23 @@ export function openHouseholdBioScanDemo() {
     </aside>
     <a class="bioscan-demo-print" href="/assets/bioscan-demo-card.svg" target="_blank" rel="noopener">BioScan demo картаа нээж хэвлэх ↗</a>
     <div class="bioscan-demo-actions">
-      <label class="wf-btn bioscan-demo-pick">${icon('camera', 19)}Камераар зураг авах<input data-bioscan-camera type="file" accept="image/*" capture="environment"></label>
-      <label class="wf-btn bioscan-demo-pick">${icon('upload', 19)}Зураг сонгох<input data-bioscan-upload type="file" accept="image/*"></label>
+      <button type="button" class="wf-btn bioscan-demo-pick" data-bioscan-live>${icon('camera', 19)}<span>Камераар уншуулах</span></button>
+      <label class="wf-btn bioscan-demo-pick">${uploadGlyph}<span>Зураг сонгох</span><input data-bioscan-upload type="file" accept="image/*"></label>
+    </div>
+    <input data-bioscan-camera type="file" accept="image/*" capture="environment" hidden>
+    <div class="bioscan-viewfinder" data-bioscan-viewfinder hidden>
+      <div class="bioscan-viewfinder-stage">
+        <video data-bioscan-video muted playsinline autoplay></video>
+        <div class="bioscan-viewfinder-frame" aria-hidden="true">
+          <i class="c-tl"></i><i class="c-tr"></i><i class="c-br"></i><i class="c-bl"></i>
+        </div>
+      </div>
+      <p class="bioscan-viewfinder-status" data-bioscan-live-status role="status">Картын 4 өнгөт буланг хүрээнд тааруулна уу — автоматаар танина.</p>
+      <div class="bioscan-viewfinder-controls">
+        <button type="button" class="wf-btn wf-primary" data-bioscan-snap>${icon('camera', 18)}Зураг авах</button>
+        <label class="wf-btn bioscan-demo-pick-alt">Утасны камер<input data-bioscan-native type="file" accept="image/*" capture="environment"></label>
+        <button type="button" class="wf-btn" data-bioscan-stop>Хаах</button>
+      </div>
     </div>
     <p class="pad-demo-instruction">Картаа бүхэлд нь дөрвөн өнгөт булангийн тэмдэгтэй нь зурагт багтаана. Энэ demo карт танигдвал үр дүн дэлгэцэнд шууд гарна.</p>
     <figure class="bioscan-demo-preview" data-bioscan-preview hidden><img alt="Уншуулсан BioScan demo карт" data-bioscan-image></figure>
@@ -562,12 +734,118 @@ export function openHouseholdBioScanDemo() {
   const preview = form.querySelector('[data-bioscan-preview]');
   const image = form.querySelector('[data-bioscan-image]');
   const output = form.querySelector('[data-bioscan-output]');
+  const viewfinder = form.querySelector('[data-bioscan-viewfinder]');
+  const video = form.querySelector('[data-bioscan-video]');
+  const liveStatus = form.querySelector('[data-bioscan-live-status]');
+  const liveBtn = form.querySelector('[data-bioscan-live]');
+  const cameraFallback = form.querySelector('[data-bioscan-camera]');
   let objectUrl = '';
+  let stream = null;
+  let scanTimer = 0;
+
+  function renderMatchedResult() {
+    const scanTime = formatBioScanTime();
+    output.innerHTML = bioscanResultMarkup(scanTime);
+    output.hidden = false;
+    const adviceBtn = output.querySelector('[data-bioscan-open-advice]');
+    adviceBtn.addEventListener('click', () => {
+      const advice = output.querySelector('[data-bioscan-online-advice]');
+      const opening = advice.hidden;
+      advice.hidden = !opening;
+      adviceBtn.setAttribute('aria-expanded', String(opening));
+      if (opening) advice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+
+  function renderNotMatched() {
+    output.innerHTML = '<div class="bioscan-demo-unread"><strong>Demo карт танигдсангүй</strong><p>Өнгөтөөр хэвлэсэн картын 4 өнцгийн улаан, ногоон, цэнхэр, шар дөрвөлжинг гялбаагүй, бүтнээр нь кадрт багтаагаад дахин оролдоно уу.</p></div>';
+    output.hidden = false;
+  }
+
+  function stopLiveCamera() {
+    if (scanTimer) {
+      clearInterval(scanTimer);
+      scanTimer = 0;
+    }
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+    video.pause();
+    video.srcObject = null;
+    viewfinder.hidden = true;
+    liveBtn.querySelector('span').textContent = 'Камераар уншуулах';
+  }
+
+  function captureLiveFrame(requireMatch) {
+    if (!stream || !video.videoWidth || !video.videoHeight) return false;
+    const canvas = captureCanvas(video);
+    if (!canvas) return false;
+    const { data } = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+    const matched = detectBioScanPixels(data, canvas.width, canvas.height);
+    if (requireMatch && !matched) return false;
+    stopLiveCamera();
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = '';
+    }
+    image.onload = null;
+    image.onerror = null;
+    image.src = canvas.toDataURL('image/jpeg', 0.9);
+    preview.hidden = false;
+    showError('');
+    if (matched) renderMatchedResult();
+    else renderNotMatched();
+    return true;
+  }
+
+  liveBtn.addEventListener('click', async () => {
+    if (stream) {
+      captureLiveFrame(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      cameraFallback.click();
+      return;
+    }
+    showError('');
+    output.hidden = true;
+    preview.hidden = true;
+    viewfinder.hidden = false;
+    liveStatus.textContent = 'Камер нээж байна…';
+    try {
+      const live = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+      });
+      if (!dialog.open) {
+        live.getTracks().forEach(track => track.stop());
+        return;
+      }
+      stream = live;
+      video.srcObject = live;
+      await video.play();
+      liveBtn.querySelector('span').textContent = 'Зураг авах';
+      liveStatus.textContent = 'Картын 4 өнгөт буланг хүрээнд тааруулна уу — автоматаар танина.';
+      scanTimer = setInterval(() => {
+        if (!dialog.open || document.hidden) return;
+        captureLiveFrame(true);
+      }, 350);
+    } catch {
+      stopLiveCamera();
+      cameraFallback.click();
+    }
+  });
+
+  form.querySelector('[data-bioscan-snap]').addEventListener('click', () => captureLiveFrame(false));
+  form.querySelector('[data-bioscan-stop]').addEventListener('click', stopLiveCamera);
+
   const onFile = file => {
-    if (!file || !file.type.startsWith('image/')) {
+    if (!file || (file.type && !file.type.startsWith('image/'))) {
       showError('Зургийн файл сонгоно уу.');
       return;
     }
+    stopLiveCamera();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(file);
     showError('');
@@ -575,21 +853,10 @@ export function openHouseholdBioScanDemo() {
     output.hidden = true;
     image.onload = () => {
       if (!detectBioScanDemoCard(image)) {
-        output.innerHTML = '<div class="bioscan-demo-unread"><strong>Demo карт танигдсангүй</strong><p>Картаа бүтнээр нь, дөрвөн өнгөт булангийн тэмдэгтэй нь кадрт багтаан дахин авна уу.</p></div>';
-        output.hidden = false;
+        renderNotMatched();
         return;
       }
-      const scanTime = formatBioScanTime();
-      output.innerHTML = bioscanResultMarkup(scanTime);
-      output.hidden = false;
-      const adviceBtn = output.querySelector('[data-bioscan-open-advice]');
-      adviceBtn.addEventListener('click', () => {
-        const advice = output.querySelector('[data-bioscan-online-advice]');
-        const opening = advice.hidden;
-        advice.hidden = !opening;
-        adviceBtn.setAttribute('aria-expanded', String(opening));
-        if (opening) advice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
+      renderMatchedResult();
     };
     image.onerror = () => {
       output.innerHTML = '<div class="bioscan-demo-unread"><strong>Зургийг нээж чадсангүй</strong><p>Өөр зураг сонгоод дахин оролдоно уу.</p></div>';
@@ -597,12 +864,27 @@ export function openHouseholdBioScanDemo() {
     };
     image.src = objectUrl;
   };
-  for (const input of [form.querySelector('[data-bioscan-camera]'), form.querySelector('[data-bioscan-upload]')]) {
+
+  for (const input of [
+    cameraFallback,
+    form.querySelector('[data-bioscan-upload]'),
+    form.querySelector('[data-bioscan-native]'),
+  ]) {
     input.addEventListener('change', event => {
       onFile(event.currentTarget.files?.[0]);
       event.currentTarget.value = '';
     });
   }
-  dialog.addEventListener('close', () => { if (objectUrl) URL.revokeObjectURL(objectUrl); }, { once: true });
+
+  const listeners = new AbortController();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopLiveCamera();
+  }, { signal: listeners.signal });
+  window.addEventListener('pagehide', stopLiveCamera, { signal: listeners.signal });
+  dialog.addEventListener('close', () => {
+    stopLiveCamera();
+    listeners.abort();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }, { once: true });
   return dialog;
 }
