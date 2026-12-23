@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the app's own copies of the records travel with a phone backup. src/native.js restores from them. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="household.json" />
+        <include domain="file" path="household.previous.json" />
+        <include domain="file" path="records.json" />
+        <include domain="file" path="records.previous.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="household.json" />
+        <include domain="file" path="household.previous.json" />
+        <include domain="file" path="records.json" />
+        <include domain="file" path="records.previous.json" />
+    </device-transfer>
+</data-extraction-rules>

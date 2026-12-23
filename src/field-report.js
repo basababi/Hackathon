@@ -1,7 +1,7 @@
-import {todayKey, displayDate} from "./data.js";
+import {todayKey, displayDate, districts} from "./data.js";
 import {icon} from "./icons.js";
+import {shareFile} from "./native.js";
 
-const districts = ["Багануур","Багахангай","Баянгол","Баянзүрх","Налайх","Сонгинохайрхан","Сүхбаатар","Хан-Уул","Чингэлтэй"];
 const levels = {unknown:"Тест хийгээгүй",unread:"Тодорхойгүй",low:"Бага",medium:"Дунд",high:"Өндөр"};
 const kind = "terrasense.household-summary.v1";
 const expected = ["format","id","revision","exportedAt","district","tests","uses","level"];
@@ -44,12 +44,6 @@ function dialog(title,body) {
   document.body.append(el); el.showModal();
   return el;
 }
-function saveFile(value) {
-  const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}));
-  const link=document.createElement("a");link.href=url;
-  link.download="HursUrh-"+todayKey()+"-"+value.id.slice(0,8)+".json";
-  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-}
 export async function openFamilyExport(load) {
   const el=dialog("Багт өгөх тайлан",`<p>Өгөгдлөө багт өгөх бол файл татаж өөрөө дамжуулна. Файлд өрхийг давхар тоолохоос сэргийлэх санамсаргүй дугаар орно.</p>
     <label>Дүүрэг <small>(заавал биш)</small><select name="district"><option value="">Оруулахгүй</option>${districts.map(d=>`<option>${d}</option>`).join("")}</select></label>
@@ -60,7 +54,13 @@ export async function openFamilyExport(load) {
     const report=makeReport(data);
     el.querySelector("dl").innerHTML=`<dt>Хийсэн тест</dt><dd>${report.tests}</dd><dt>Тэмдэглэсэн хэрэглээ</dt><dd>${report.uses}</dd><dt>Сүүлийн тест</dt><dd>${levels[report.level]}</dd>`;
     const button=el.querySelector(".fr-primary");button.disabled=false;
-    button.onclick=()=>{saveFile(makeReport(data,el.querySelector("select").value));message.textContent="Тайланг татахаар илгээлээ.";};
+    button.onclick=async()=>{
+      const value=makeReport(data,el.querySelector("select").value);
+      try {
+        const done=await shareFile("HursUrh-"+todayKey()+"-"+value.id.slice(0,8)+".json",JSON.stringify(value,null,2),"application/json");
+        message.textContent=done&&"Тайланг "+done+".";
+      } catch(error){message.textContent=error.message;}
+    };
   } catch(error){message.textContent=error.message;}
 }
 async function summaries(incoming=[]) {
@@ -79,7 +79,7 @@ async function summaries(incoming=[]) {
         for(const r of result)if(r!==old.get(r.id))store.put(r);
       };
       tx.oncomplete=()=>resolve(result);
-      tx.onabort=()=>reject(new Error("Тайланг хадгалж чадсангүй. Хөтчийн хадгалах зайг шалгана уу."));
+      tx.onabort=()=>reject(new Error("Тайланг хадгалж чадсангүй. Төхөөрөмжийн хадгалах зайг шалгана уу."));
     });
   } finally {db.close();}
 }
@@ -95,7 +95,7 @@ function summaryTable(rows) {
     <div class="fr-scroll"><table><thead><tr><th>Дүүрэг</th><th>Өрх</th><th>Тест</th><th>Хэрэглээ</th><th>Өндөр¹</th></tr></thead><tbody>${[...groups].sort(([a],[b])=>a.localeCompare(b,"mn")).map(([d,g])=>`<tr><td>${d}</td><td>${g.homes}</td><td>${g.tests}</td><td>${g.uses}</td><td>${g.high}</td></tr>`).join("")}</tbody></table></div><small>¹ Сүүлийн тест нь өндөр ангилалтай өрхийн тоо.</small>`;
 }
 export async function openFamilyReports() {
-  const el=dialog("Өрхийн тайлангийн нэгтгэл",`<p>Өрхөөс ирсэн тайлангийн файлыг сонгоно. Өрх бүрийн сүүлийн тайлан энэ хөтөчид хадгалагдана.</p>
+  const el=dialog("Өрхийн тайлангийн нэгтгэл",`<p>Өрхөөс ирсэн тайлангийн файлыг сонгоно. Өрх бүрийн сүүлийн тайлан энэ төхөөрөмжид хадгалагдана.</p>
     <button class="fr-primary" type="button" data-choose>Тайлан оруулах</button><input type="file" accept=".json,application/json" multiple hidden><div class="fr-table"></div>`);
   const status=el.querySelector('[role="status"]'), file=el.querySelector("input"), choose=el.querySelector("[data-choose]");
   const draw=rows=>{el.querySelector(".fr-table").innerHTML=summaryTable(rows);};

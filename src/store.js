@@ -1,18 +1,21 @@
+import { inApp, keepCopy, readCopy } from './native.js';
 import { guardScheduleReplay, validScheduleSeries } from './schedule.js';
+import { call, currentAccount, refreshAccount } from './session.js';
 const collections = ['sites', 'records', 'reminders'];
 const databaseName = 'khurs-monitor-v1';
-const sessionKey = 'khurs-team-session-v1';
-let lastState;
+const teamKey = 'hursurh-team-mode';
+let lastState, lastShared = false;
 let openedDatabase;
-let teamToken = '';
-let restoredSession = false;
+let teamMode;
 let pending = Promise.resolve();
 let localCollection;
 
 function localId() {
   if (!localCollection) {
-    try { localCollection = localStorage.getItem('terrasense-local-mode') === 'field' ? 'field' : 'workspace'; }
-    catch { localCollection = 'workspace'; }
+    let chosen = null;
+    try { chosen = localStorage.getItem('terrasense-local-mode'); } catch { /* Use the default. */ }
+    // The website opens with examples. The installed app opens with the person's own records.
+    localCollection = chosen === 'field' || (!chosen && inApp) ? 'field' : 'workspace';
   }
   return localCollection;
 }
@@ -84,8 +87,9 @@ function serial(operation) {
   return result;
 }
 
-function remember(state) {
+function remember(state, shared = false) {
   lastState = copy(state);
+  lastShared = shared;
   return copy(state);
 }
 
@@ -105,16 +109,23 @@ async function database() {
       };
     }).catch(() => {
       openedDatabase = undefined;
-      throw failure('STORAGE', 'Төхөөрөмжийн хадгалах санг нээж чадсангүй. Хөтчийн хадгалалтын тохиргоог шалгана уу.');
+      throw failure('STORAGE', 'Төхөөрөмжийн хадгалах санг нээж чадсангүй. Төхөөрөмжийн сул зайг шалгана уу.');
     });
   }
   return openedDatabase;
 }
 
+const wholeState = state => {
+  if (!collections.every(key => Array.isArray(state?.[key]))) throw failure('STORAGE', 'Хуулбар бүрэн биш байна.');
+  return state;
+};
+let recovered;
+
 // The read, merge and write share an IndexedDB transaction across browser tabs.
 async function localState(seed, changes = [], transform) {
   const key = localId();
   const db = await database();
+  if (key === 'field') await (recovered ??= readCopy('records', wholeState).then(copied => { recovered = copied; }));
   return new Promise((resolve, reject) => {
     const tx = db.transaction('data', 'readwrite');
     const store = tx.objectStore('data');
@@ -123,7 +134,7 @@ async function localState(seed, changes = [], transform) {
     let problem;
     request.onsuccess = () => {
       try {
-        const current = request.result ?? (key === 'field' ? emptyState() : seed);
+        const current = request.result ?? (key === 'field' ? recovered ?? emptyState() : seed);
         result = transform ? transform(current) : (changes.length ? mergeChanges(current, changes) : current);
         if (request.result === undefined || result !== current) store.put(result, key);
       } catch (error) {
@@ -131,53 +142,33 @@ async function localState(seed, changes = [], transform) {
         tx.abort();
       }
     };
-    tx.oncomplete = () => resolve(result);
-    tx.onabort = () => reject(problem ?? failure('STORAGE', 'Төхөөрөмжид хадгалж чадсангүй. Хадгалах зай болон хөтчийн тохиргоог шалгана уу.'));
+    tx.oncomplete = () => {
+      if (key === 'field' && result !== request.result) keepCopy('records', result);
+      resolve(result);
+    };
+    tx.onabort = () => reject(problem ?? failure('STORAGE', 'Төхөөрөмжид хадгалж чадсангүй. Төхөөрөмжийн сул зайг шалгана уу.'));
   });
 }
 
-function restoreSession() {
-  if (restoredSession) return;
-  restoredSession = true;
-  try { teamToken = sessionStorage.getItem(sessionKey) || ''; } catch {}
-}
-
-function setSession(token) {
-  teamToken = token;
-  restoredSession = true;
+function setTeamMode(on) {
+  teamMode = on;
   try {
-    if (token) sessionStorage.setItem(sessionKey, token);
-    else sessionStorage.removeItem(sessionKey);
-  } catch {}
+    if (on) localStorage.setItem(teamKey, '1');
+    else localStorage.removeItem(teamKey);
+  } catch { /* The choice then lasts until the page is closed. */ }
 }
 
+/** The team's workspace is open: this phone's admin chose it. */
 export function isShared() {
-  restoreSession();
-  return Boolean(teamToken);
+  if (teamMode === undefined) {
+    try { teamMode = localStorage.getItem(teamKey) === '1'; } catch { teamMode = false; }
+  }
+  return teamMode && Boolean(currentAccount()?.admin);
 }
 
-async function sharedRequest(token, changes) {
-  let response;
-  try {
-    const options = {
-      method: changes ? 'PATCH' : 'GET',
-      headers: { Authorization: 'Bearer ' + token },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000)
-    };
-    if (changes) {
-      options.headers['Content-Type'] = 'application/json';
-      options.body = JSON.stringify({ changes });
-    }
-    response = await fetch('/api/workspace', options);
-  } catch {
-    throw failure('NETWORK', 'Багийн сантай холбогдож чадсангүй. Интернет холболтоо шалгаад дахин оролдоно уу.');
-  }
-  const body = await response.json().catch(() => null);
-  if (!response.ok || !body || !collections.every(key => Array.isArray(body[key]))) {
-    throw failure(body?.code || 'UNAVAILABLE', body?.message || 'Багийн өгөгдлийн үйлчилгээ ажиллахгүй байна. Vercel тохиргоогоо шалгана уу.');
-  }
+async function sharedRequest(changes) {
+  const body = await call('workspace', changes ? { method: 'PATCH', body: { changes } } : {});
+  if (!collections.every(key => Array.isArray(body[key]))) throw failure('UNAVAILABLE', 'Багийн сан түр ажиллахгүй байна. Дараа дахин оролдоно уу.');
   return body;
 }
 
@@ -203,22 +194,27 @@ function openLocalWorkspace(seed) {
 }
 
 export function loadState(seed) {
-  return serial(async () => remember(isShared()
-    ? await sharedRequest(teamToken)
-    : await openLocalWorkspace(seed)));
+  return serial(async () => {
+    const shared = isShared();
+    return remember(shared ? await sharedRequest() : await openLocalWorkspace(seed), shared);
+  });
 }
+/** The session ended or the right was taken while the team's records were open. */
+export const teamClosed = () => lastShared && !isShared();
 
 export function saveState(next) {
   if (!lastState) return Promise.reject(failure('STATE', 'Өгөгдлийг эхлээд ачаална уу.'));
   const previous = lastState;
   const changes = copy(changesBetween(previous, next));
-  const token = teamToken;
+  const shared = isShared();
+  // The team's records must never land in the ones kept on this phone.
+  if (shared !== lastShared) return Promise.reject(failure('STATE', 'Багийн орчин хаагдсан тул хадгалсангүй. Дахин нэвтэрнэ үү.'));
   const key = localId();
   return serial(async () => {
-    if (token !== teamToken || (!token && key !== localId())) {
+    if (shared !== isShared() || (!shared && key !== localId())) {
       throw failure('STATE', 'Идэвхтэй ажлын орчин өөрчлөгдсөн байна.');
     }
-    return remember(token ? await sharedRequest(token, changes) : await localState(previous, changes));
+    return remember(shared ? await sharedRequest(changes) : await localState(previous, changes), shared);
   });
 }
 
@@ -234,20 +230,20 @@ export function personalSnapshot(transform) {
   });
 }
 
-export function connectShared(token) {
+export function connectShared() {
   return serial(async () => {
-    const key = String(token ?? '').trim();
-    if (!key) throw failure('AUTH', 'Багийн нэвтрэх түлхүүрийг оруулна уу.');
-    const state = await sharedRequest(key);
-    setSession(key);
-    return remember(state);
+    // The right may have been given or taken since this phone signed in.
+    await refreshAccount();
+    const state = await sharedRequest();
+    setTeamMode(true);
+    return remember(state, true);
   });
 }
 
 export function disconnectShared(seed) {
   return serial(async () => {
     const local = await openLocalWorkspace(seed);
-    setSession('');
+    setTeamMode(false);
     return remember(local);
   });
 }
@@ -258,7 +254,7 @@ export function switchLocal(demo, seed) {
     localCollection = demo ? 'workspace' : 'field';
     try {
       const result = await openLocalWorkspace(seed);
-      setSession('');
+      setTeamMode(false);
       try { localStorage.setItem('terrasense-local-mode', demo ? 'demo' : 'field'); } catch {}
       return remember(result);
     } catch (error) {

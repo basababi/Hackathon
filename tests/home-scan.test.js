@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { detectBioScanPixels } from "../src/home-scan.js";
+import { cornerSets } from "../src/card-reader.js";
+
+const hasCard = (canvas) => cornerSets(canvas).length > 0;
 
 function createCanvas(width, height, fill = [30, 30, 30]) {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -67,7 +69,7 @@ test("detects printed BioScan card under warm tungsten indoor lighting with dim 
     blue: [42, 62, 85],
     yellow: [178, 134, 42],
   });
-  assert.equal(detectBioScanPixels(canvas.data, canvas.width, canvas.height), true);
+  assert.equal(hasCard(canvas), true);
 });
 
 test("detects printed BioScan card under cool shade lighting with cyan-shifted CMYK green", () => {
@@ -81,7 +83,7 @@ test("detects printed BioScan card under cool shade lighting with cyan-shifted C
     yellow: [192, 165, 58],
     rotate90: true,
   });
-  assert.equal(detectBioScanPixels(canvas.data, canvas.width, canvas.height), true);
+  assert.equal(hasCard(canvas), true);
 });
 
 test("ignores large background clutter and center red swatch by validating quadrilateral geometry", () => {
@@ -100,7 +102,7 @@ test("ignores large background clutter and center red swatch by validating quadr
     blue: [46, 92, 185],
     yellow: [216, 174, 48],
   });
-  assert.equal(detectBioScanPixels(canvas.data, canvas.width, canvas.height), true);
+  assert.equal(hasCard(canvas), true);
 });
 
 test("detects card even when held farther away (~20% of frame area)", () => {
@@ -111,19 +113,19 @@ test("detects card even when held farther away (~20% of frame area)", () => {
     w: 100,
     h: 140,
   });
-  assert.equal(detectBioScanPixels(canvas.data, canvas.width, canvas.height), true);
+  assert.equal(hasCard(canvas), true);
 });
 
 test("rejects unrelated photos, missing corners, and non-convex arrangements", () => {
   const blank = createCanvas(240, 240, [245, 245, 242]);
-  assert.equal(detectBioScanPixels(blank.data, blank.width, blank.height), false);
+  assert.equal(hasCard(blank), false);
 
   const missingBlue = createCanvas(260, 280, [40, 40, 40]);
   paintRect(missingBlue, 40, 20, 160, 220, [248, 248, 245]);
   paintRect(missingBlue, 44, 24, 20, 20, [223, 61, 54]);
   paintRect(missingBlue, 176, 24, 20, 20, [22, 135, 84]);
   paintRect(missingBlue, 44, 216, 20, 20, [239, 189, 38]);
-  assert.equal(detectBioScanPixels(missingBlue.data, missingBlue.width, missingBlue.height), false);
+  assert.equal(hasCard(missingBlue), false);
 
   // Dark scene with four colored dots on black background (no printed white card).
   const darkToys = createCanvas(260, 280, [15, 15, 15]);
@@ -131,5 +133,5 @@ test("rejects unrelated photos, missing corners, and non-convex arrangements", (
   paintRect(darkToys, 190, 30, 24, 24, [30, 150, 75]);
   paintRect(darkToys, 190, 210, 24, 24, [40, 95, 215]);
   paintRect(darkToys, 40, 210, 24, 24, [230, 185, 35]);
-  assert.equal(detectBioScanPixels(darkToys.data, darkToys.width, darkToys.height), false);
+  assert.equal(hasCard(darkToys), false);
 });

@@ -7,3 +7,7 @@ dist/
 *.log
 
 .vercel
+dist-app/
+keystore.properties
+*.jks
+*.keystore

@@ -1,9 +1,10 @@
-import { todayKey } from './data.js';
+import { displayDate, todayKey } from './data.js';
 import { icon } from './icons.js';
+import { saveFile } from './native.js';
 import { allowedFields, validEntity, validId, validTimestamp } from './schema.js';
 import { validScheduleSeries } from './schedule.js';
 import { isDemo, isShared, personalSnapshot, sameEntity } from './store.js';
-import { esc, modal, notify } from './ui.js';
+import { esc, measurementTime, modal, notify } from './ui.js';
 
 const collections = ['sites', 'records', 'reminders'];
 const names = { sites: 'Хяналтын цэг', records: 'Био-тест', reminders: 'Сануулга' };
@@ -116,23 +117,8 @@ export function mergeBackup(current, incoming, preview) {
   return next;
 }
 
-function download(json) {
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'HursUrh-' + todayKey() + '-backup.json';
-  document.body.append(link);
-  try { link.click(); }
-  finally {
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-}
-
 function previewMarkup(file, plan) {
-  const prettyDate = new Intl.DateTimeFormat('mn-MN', {
-    timeZone: 'Asia/Ulaanbaatar', dateStyle: 'medium', timeStyle: 'short',
-  }).format(new Date(file.exportedAt));
+  const prettyDate = displayDate(file.exportedAt) + ' ' + measurementTime(file.exportedAt);
   const rows = collections.map(key => {
     const { additions, matches, conflicts } = plan.groups[key];
     return `<tr><th scope="row">${names[key]}</th><td>${additions.size}</td><td>${matches}</td><td>${conflicts.length}</td></tr>`;
@@ -196,8 +182,9 @@ export function openBackup({ onRestore } = {}) {
   part('download').onclick = async () => {
     setBusy(true);
     try {
-      download(backupText(await personalSnapshot()));
-      feedback('Нөөц файлыг татахаар илгээлээ.');
+      const json = backupText(await personalSnapshot());
+      const done = await saveFile('HursUrh-' + todayKey() + '-backup.json', json, 'application/json;charset=utf-8');
+      feedback(done && 'Нөөц файлыг ' + done + '.');
     } catch (error) { feedback(error.message, true); }
     finally { setBusy(false); }
   };

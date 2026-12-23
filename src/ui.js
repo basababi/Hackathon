@@ -1,5 +1,6 @@
 import { icon } from "./icons.js";
 import { statusNames, methodNames, displayDate, todayKey } from "./data.js";
+import { saveFile } from "./native.js";
 import { fieldDateTime } from "./schedule.js";
 
 export function measurementTime(date) {
@@ -87,15 +88,9 @@ export function exportCsv(rows, sites) {
       ];
     }),
   ];
-  const url = URL.createObjectURL(
-    new Blob(
-      ["\uFEFF", table.map((row) => row.map(safe).join(",")).join("\r\n")],
-      { type: "text/csv;charset=utf-8" },
-    ),
+  return saveFile(
+    "HursUrh-" + todayKey() + ".csv",
+    "\uFEFF" + table.map((row) => row.map(safe).join(",")).join("\r\n"),
+    "text/csv;charset=utf-8",
   );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "HursUrh-" + todayKey() + ".csv";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

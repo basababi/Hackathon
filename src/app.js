@@ -26,6 +26,7 @@ import {
   connectShared,
   disconnectShared,
   switchLocal,
+  teamClosed,
   isShared,
   isDemo,
 } from "./store.js";
@@ -34,7 +35,14 @@ import { mountMap } from "./map.js";
 import { downloadCalendar } from "./calendar.js";
 import { compareSites, mountAnalysis } from "./analysis.js";
 import { setReminderDone } from "./schedule.js";
+import { inApp } from "./native.js";
+import { remindersOn, switchReminders, syncReminders } from "./reminders.js";
 import { openBackup } from "./backup.js";
+import { openFamilyReports } from "./field-report.js";
+import { openAccount, openSignIn } from "./account.js";
+import { forgetHome, leaveAccount } from "./home-sync.js";
+import { accountsReady, currentAccount, onAccountChange } from "./session.js";
+import { mountHouseholds, openTeam } from "./team.js";
 
 const pages = {
   dashboard: ["Хяналтын самбар", "grid"],
@@ -42,7 +50,10 @@ const pages = {
   tests: ["Био-тестийн бүртгэл", "flask"],
   analysis: ["Давтан хэмжилт", "chart"],
   reminders: ["Сануулга", "bell"],
+  households: ["Өрхүүд", "building"],
 };
+// Households are seen only by the team's signed-in admins.
+const openPages = () => Object.entries(pages).filter(([key]) => key !== "households" || isShared());
 const seed = makeSeed();
 const updates =
   typeof BroadcastChannel === "function"
@@ -62,7 +73,7 @@ let state,
   testLimit = 25;
 const main = document.querySelector("#main");
 const route = () =>
-  Object.hasOwn(pages, location.hash.slice(1))
+  openPages().some(([key]) => key === location.hash.slice(1))
     ? location.hash.slice(1)
     : "dashboard";
 const siteOf = (id) => state.sites.find((s) => s.id === id);
@@ -154,9 +165,7 @@ function renderFrame() {
   document.title = pages[page][0] + " · ХөрсӨрх";
   document.querySelector("#sidebar").innerHTML =
     `<a href="#dashboard" class="brand" aria-label="ХөрсӨрх нүүр"><img src="/assets/mark.svg" alt="" width="42" height="42"><span class="brand-lockup"><span class="brand-wordmark">Хөрс<span>Өрх</span></span><small class="brand-caption">Хөрсний хяналт · УБ</small></span></a>
-    <div class="side-overline">Ажлын талбар</div><nav aria-label="Үндсэн цэс">${Object.entries(
-      pages,
-    )
+    <div class="side-overline">Ажлын талбар</div><nav aria-label="Үндсэн цэс">${openPages()
       .map(
         ([key, [name, glyph]]) =>
           `<a href="#${key}" class="nav-item ${page === key ? "active" : ""}" ${page === key ? 'aria-current="page"' : ""}>${icon(glyph)}<span>${key === "tests" ? "Био-тестүүд" : name}</span>${key === "reminders" && num ? `<b class="nav-count">${num}</b>` : ""}</a>`,
@@ -405,7 +414,9 @@ function remindersPage() {
     pageHead(
       "Сануулга",
       "Био-бэлдмэл хэрэглэх огноо, хэмжээ, гүйцэтгэл.",
-      action("calendar", "Хуанлид нэмэх", "calendar", "button outline") +
+      (inApp
+        ? action("remind", remindersOn("field") ? "Сануулга унтраах" : "Сануулга асаах", "bell", "button outline")
+        : action("calendar", "Хуанлид нэмэх", "calendar", "button outline")) +
         action("reminder", "Сануулга нэмэх", "plus"),
     ) +
     `<section class="card"><div class="list-bar tabs" role="group" aria-label="Сануулгын төлөв">${[
@@ -434,7 +445,11 @@ function remindersPage() {
     }</div>${reminderRows(reminderTab === "pending" ? dueReminders(reminderScope) : done)}</section>`
   );
 }
+// Example reminders must not ring on someone's phone.
+const phoneReminders = () =>
+  isDemo() ? [] : pending().map((r) => ({ ...r, place: siteOf(r.siteId)?.name }));
 function render() {
+  syncReminders("field", phoneReminders());
   cleanupView?.();
   cleanupView = null;
   renderFrame();
@@ -446,7 +461,10 @@ function render() {
     tests: testsPage,
     reminders: remindersPage,
     analysis: () => "",
+    households: () => "",
   }[page]();
+  if (page === "households")
+    cleanupView = mountHouseholds(main, pageHead("Өрхүүд", "Апп дотроо нэвтэрсэн өрхүүдийн сүүлийн төлөв, тэмдэглэл."));
   if (page === "analysis")
     cleanupView = mountAnalysis(main, { state, onSite: siteDialog });
   if (page === "tests") updateTests();
@@ -590,7 +608,7 @@ function siteDialog(site) {
 function help() {
   modal(
     "Ашиглах заавар",
-    `<div class="help-body"><h3>Био-тестийг хэрхэн унших вэ?</h3><p>Хяналтын цэгээ сонгоод тестийн тууз болон үйлдвэрлэгчийн өнгөний лавлахыг нэг гэрэлд зураг авна. Зураг дээрх сорьц, лавлах өнгүүдийг сонгож, дүнг шалгаад хадгална.</p><h3>Газрын зураг юуг харуулах вэ?</h3><p>Цэгийн өнгө тухайн байршлын хамгийн сүүлийн уншилтыг харуулна. Цэг дээр дарж өмнөх уншилтуудтай харьцуулна. График сар бүрийн уншигдсан цэгүүдээс өндөр ангилалтай байсан хувийг харуулдаг. н.х. нь нэгж хувь гэсэн утгатай.</p><h3>Био-бэлдмэлийн товыг хэрхэн сануулах вэ?</h3><p>Бүтээгдэхүүний зааварт заасан хэмжээ, нэгж, хэрэглэх огноог оруулна. Сануулгыг утасныхаа хуанлид импортолбол апп хаалттай үед ч тухайн хуанлиас мэдэгдэл авч болно.</p><h3>Өгөгдөл хаана хадгалагдах вэ?</h3><p>Демо орчин жишээ өгөгдлөөр эхэлнэ. Энэ орчинд нэмсэн бүртгэл тухайн хөтөчдөө хадгалагдана. Тохиргооноос “Миний бүртгэл”-ийг нээж өөрийн цэгүүдийг үүсгэнэ. Олон төхөөрөмжөөс хамтарч ажиллахад багийн санг холбоно.</p></div>`,
+    `<div class="help-body"><h3>Био-тестийг хэрхэн унших вэ?</h3><p>Хяналтын цэгээ сонгоод тестийн тууз болон үйлдвэрлэгчийн өнгөний лавлахыг нэг гэрэлд зураг авна. Зураг дээрх сорьц, лавлах өнгүүдийг сонгож, дүнг шалгаад хадгална.</p><h3>Газрын зураг юуг харуулах вэ?</h3><p>Цэгийн өнгө тухайн байршлын хамгийн сүүлийн уншилтыг харуулна. Цэг дээр дарж өмнөх уншилтуудтай харьцуулна. График сар бүрийн уншигдсан цэгүүдээс өндөр ангилалтай байсан хувийг харуулдаг. н.х. нь нэгж хувь гэсэн утгатай.</p><h3>Био-бэлдмэлийн товыг хэрхэн сануулах вэ?</h3><p>Бүтээгдэхүүний зааварт заасан хэмжээ, нэгж, хэрэглэх огноог оруулна. ${inApp ? "«Сануулга асаах» товчийг дарвал апп хаалттай үед ч товлосон өдрийн 09:00 цагт утас мэдэгдэнэ." : "Сануулгыг утасныхаа хуанлид импортолбол апп хаалттай үед ч тухайн хуанлиас мэдэгдэл авч болно."}</p><h3>Өгөгдөл хаана хадгалагдах вэ?</h3><p>“Миний бүртгэл” таны цэг, хэмжилтийг энэ төхөөрөмжид хадгална. “Демо орчин” жишээ өгөгдөлтэй. Хооронд нь тохиргооноос солино.${accountsReady ? " Олон төхөөрөмжөөс хамтарч ажиллахад и-мэйлээр нэвтэрч багийн орчныг нээнэ." : ""}</p></div>`,
     "help",
   );
 }
@@ -599,15 +617,21 @@ function settings() {
   const demo = isDemo();
   const dialog = modal(
     "Ажлын орчны тохиргоо",
-    `<div class="settings-mode">${icon(shared ? "building" : "panel", 24)}<div><strong>${modeName()}</strong><p>${shared ? "Бүртгэлийг багийн гишүүд хамт ашиглана." : demo ? "Жишээ цэг, хэмжилт, товыг ашиглан системийг туршина." : "Талбайн бодит бүртгэл энэ хөтөчид хадгалагдана."}</p></div></div>
+    `<div class="settings-mode">${icon(shared ? "building" : "panel", 24)}<div><strong>${modeName()}</strong><p>${shared ? "Бүртгэлийг багийн гишүүд хамт ашиглана." : demo ? "Жишээ цэг, хэмжилт, товыг ашиглан системийг туршина." : "Талбайн бодит бүртгэл энэ төхөөрөмжид хадгалагдана."}</p></div></div>
     <section class="local-switch role-switch-setting"><h3>Хэрэглэгчийн орчин руу шилжих</h3><p class="sub">Нүүрний сонголт руу буцаж, хэрэглэгчийн хэсгийг нээнэ.</p><button type="button" class="button outline" id="switch-role">Орчин солих</button></section>
     ${shared ? "" : `<div class="local-switch"><h3>${demo ? "Талбайн бодит бүртгэл" : "Жишээ өгөгдөл"}</h3><p class="sub">${demo ? "Хувийн орчинд өөрийн хяналтын цэг, уншилт, сануулгыг бүртгэнэ." : "Демо орчинд жишээ цэгүүдийн өгөгдлийг үзнэ."}</p><button id="switch-local" class="button outline">${demo ? "Миний бүртгэлийг нээх" : "Демо орчин нээх"}</button></div>`}
     ${!shared && !demo ? `<div class="local-switch"><h3>Бүртгэлийн нөөц хуулбар</h3><p class="sub">Цэг, тест, сануулгаа нэг файлд хадгалж, өөр төхөөрөмжид сэргээнэ.</p><button id="open-backup" class="button outline">${icon("download", 16)}Нөөцлөх, сэргээх</button></div>` : ""}
+    <div class="local-switch"><h3>Өрхийн тайлан</h3><p class="sub">Өрхүүдээс ирсэн тайлангийн файлыг дүүргээр нэгтгэнэ.</p><button type="button" id="open-reports" class="button outline">${icon("clipboard", 16)}Тайлан нэгтгэх</button></div>
     ${shared ? '<button class="button outline" id="team-refresh">Багийн бүртгэлийг шинэчлэх</button>' : ""}
-    <form id="connection"><h3>${shared ? "Багийн холболт" : "Багийн сантай холбох"}</h3>${shared ? "" : `<label>Багийн нэвтрэх түлхүүр<input type="password" autocomplete="off" name="token" required></label><p class="sub">Түлхүүрийг төслийн администратороос авна уу.</p>`}<p class="connection-error" role="alert"></p><button class="button primary">${shared ? "Төхөөрөмжийн орчинд шилжих" : "Багийн орчинд нэвтрэх"}</button></form>`,
+    ${accountsReady ? connection(shared) : ""}
+    <p class="sub"><a href="/privacy.html">Нууцлалын бодлого</a></p>`,
     "settings",
   );
   dialog.querySelector("#switch-role").onclick = () => location.assign("/");
+  dialog.querySelector("#open-reports").onclick = () => {
+    dialog.close();
+    openFamilyReports();
+  };
   const backup = dialog.querySelector("#open-backup");
   if (backup)
     backup.onclick = () => {
@@ -637,30 +661,70 @@ function settings() {
         render();
         notify(modeName() + " нээгдлээ.");
       } catch (err) {
-        dialog.querySelector(".connection-error").textContent = err.message;
+        notify(err.message);
         local.disabled = false;
       }
     };
-  dialog.querySelector("form").onsubmit = async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget,
-      b = form.querySelector("button");
-    b.disabled = true;
+  const move = async (button, open) => {
+    button.disabled = true;
     try {
-      selectWorkspace(
-        shared
-          ? await disconnectShared(seed)
-          : await connectShared(form.elements.token.value),
-      );
+      selectWorkspace(await open());
       dialog.close();
       render();
       notify("Ажлын орчин солигдлоо.");
     } catch (err) {
       dialog.querySelector(".connection-error").textContent = err.message;
-    } finally {
-      b.disabled = false;
+      button.disabled = false;
     }
   };
+  const on = (id, run) => {
+    const button = dialog.querySelector(id);
+    if (button) button.onclick = () => run(button);
+  };
+  on("#team-open", (button) => move(button, connectShared));
+  on("#team-close", (button) => move(button, () => disconnectShared(seed)));
+  on("#team-rights", async () => {
+    try {
+      await openTeam();
+      dialog.close();
+    } catch (err) {
+      notify(err.message);
+    }
+  });
+  on("#sign-in", () => {
+    dialog.close();
+    openSignIn({ team: true, onDone: async () => {
+      try {
+        selectWorkspace(await connectShared());
+        render();
+        notify("Багийн орчин нээгдлээ.");
+      } catch (err) {
+        render();
+        notify(err.message);
+      }
+    } });
+  });
+  on("#my-account", () => {
+    dialog.close();
+    // The team's records are closed first, so nothing of them stays on the screen.
+    const close = async () => { selectWorkspace(await disconnectShared(seed)); };
+    openAccount({
+      team: true,
+      onSaved: () => notify("Бүртгэлийг хадгаллаа."),
+      onLeave: async (everywhere) => { await leaveAccount(everywhere); await close(); render(); notify("Гарлаа."); },
+      onDeleted: async (erase) => { await forgetHome(erase); await close(); render(); notify("Бүртгэл серверээс устлаа."); },
+    });
+  });
+}
+function connection(shared) {
+  const account = currentAccount();
+  if (!account)
+    return `<div class="local-switch"><h3>Багийн сан</h3><p class="sub">Багийн цэг, тест, нэвтэрсэн өрхүүдийг хамт харна. Админы эрхтэй и-мэйл хэрэгтэй.</p><button type="button" class="button primary" id="sign-in">${icon("user", 16)}И-мэйлээр нэвтрэх</button></div>`;
+  return `<div class="local-switch"><h3>Багийн сан</h3><p class="sub">${esc(account.email)}</p><p class="connection-error" role="alert"></p>
+    <div class="setting-buttons">${shared
+      ? '<button type="button" class="button outline" id="team-rights">Багийн эрх</button><button type="button" class="button outline" id="team-close">Төхөөрөмжийн орчинд шилжих</button>'
+      : '<button type="button" class="button primary" id="team-open">Багийн орчин нээх</button>'}
+    <button type="button" class="button outline" id="my-account">Миний бүртгэл</button></div></div>`;
 }
 function mobileMenu(open) {
   const sidebar = document.querySelector("#sidebar"),
@@ -711,10 +775,24 @@ document.addEventListener("click", (e) => {
         location.hash = "reminders";
         if (state) render();
       },
-      csv: () => exportCsv(filteredTests(), state.sites),
+      csv: () => exportCsv(filteredTests(), state.sites)
+        .then((done) => done && notify("CSV файлыг " + done + "."))
+        .catch((error) => notify(error.message)),
+      remind: async () => {
+        const on = !remindersOn("field");
+        try {
+          await switchReminders("field", on, phoneReminders());
+          render();
+          notify(!on ? "Сануулгыг унтраалаа." : isDemo()
+            ? "Сануулга асаалттай. Жишээ товд мэдэгдэл ирэхгүй."
+            : "Сануулгыг асаалаа. Товлосон өдрийн 09:00 цагт мэдэгдэнэ.");
+        } catch (error) {
+          notify(error.message);
+        }
+      },
       calendar: () => {
         const rows = pending();
-        if (rows.length) downloadCalendar(rows, state.sites);
+        if (rows.length) downloadCalendar(rows, state.sites).catch((error) => notify(error.message));
         else notify("Хуанлид нэмэх хүлээгдэж буй сануулга алга.");
       },
       more: () => {
@@ -813,9 +891,23 @@ async function start() {
   }
 }
 await start();
+// The session ended here or in another tab: nothing of the team's records stays on the screen.
+onAccountChange(async () => {
+  if (!teamClosed()) return;
+  document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
+  notify("Нэвтрэлт дууссан тул багийн орчин хаагдлаа.");
+  selectWorkspace(await loadState(seed));
+  render();
+});
 mobileMenu(false);
 matchMedia("(max-width:960px)").addEventListener("change", () =>
   mobileMenu(false),
 );
-if ("serviceWorker" in navigator)
+document.addEventListener("app:back", (event) => {
+  if (document.body.classList.contains("menu-open")) mobileMenu(false);
+  else if (route() !== "dashboard") location.hash = "dashboard";
+  else return;
+  event.preventDefault();
+});
+if (!inApp && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});

@@ -11,9 +11,6 @@
   background: #f4f5ef;
   font-synthesis: none;
   --forest: #1c5b43;
-  --forest-deep: #14362e;
-  --leaf: #d9efa8;
-  --paper: #fbfbf7;
   --rule: #d9e0d8;
   --muted: #5c6d64;
   --side: 236px;
@@ -23,6 +20,7 @@
 }
 body {
   margin: 0;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   min-width: 280px;
   background: #f4f5ef;
 }
@@ -80,13 +78,13 @@ input:focus-visible,
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
-  width: var(--side);
+  width: calc(var(--side) + env(safe-area-inset-left));
   background: #14352d;
   color: #d9e4dd;
   z-index: 12;
   display: flex;
   flex-direction: column;
-  padding: 25px 15px 17px;
+  padding: calc(25px + env(safe-area-inset-top)) 15px 17px calc(15px + env(safe-area-inset-left));
 }
 .brand {
   display: flex;
@@ -224,14 +222,15 @@ input:focus-visible,
   position: sticky;
   top: 0;
   z-index: 10;
-  height: 72px;
+  height: calc(72px + env(safe-area-inset-top));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 clamp(20px, 2.4vw, 44px);
+  padding: env(safe-area-inset-top) clamp(20px, 2.4vw, 44px) 0;
   background: #fbfcf8;
   border-bottom: 1px solid var(--rule);
-  box-shadow: 0 2px 9px #173b2e08;
+  /* The two side shadows carry the header's colour under the camera cutout of a phone held sideways. */
+  box-shadow: 0 2px 9px #173b2e08, -100px 0 #fbfcf8, 100px 0 #fbfcf8;
   gap: 12px;
 }
 .crumb,
@@ -616,19 +615,6 @@ p {
 }
 .hero .button {
   margin-top: 17px;
-}
-.hero-coords {
-  position: absolute;
-  bottom: 20px;
-  right: 23px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #e2f4d4;
-  font-size: 10px;
-  letter-spacing: 1px;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.85;
 }
 .button {
   border: 1px solid transparent;
@@ -1110,7 +1096,9 @@ h2 {
 .text-link:hover {
   text-decoration: underline;
 }
+/* Positioned, so the hidden heading of the last column scrolls with the table and not the page. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 table {
@@ -1427,6 +1415,7 @@ tr[data-record]:hover,
   border-radius: 14px;
   color: #23392d;
   width: min(490px, calc(100% - 26px));
+  max-height: 90vh;
   max-height: 90dvh;
   box-shadow: 0 24px 80px #142d2440;
 }
@@ -1495,6 +1484,9 @@ tr[data-record]:hover,
   text-align: right;
   overflow-wrap: anywhere;
 }
+.detail-dl .pill {
+  margin-left: auto;
+}
 .note {
   padding: 12px;
   border-radius: 7px;
@@ -1541,21 +1533,6 @@ tr[data-record]:hover,
   font-size: 13px;
   margin-top: 3px;
 }
-#connection h3 {
-  margin: 19px 0 12px;
-}
-#connection label {
-  font-size: 13px;
-  font-weight: 570;
-  display: grid;
-  gap: 6px;
-}
-#connection input {
-  width: 100%;
-  border: 1px solid #cbd5c8;
-  border-radius: 6px;
-  padding: 9px;
-}
 .connection-error {
   color: #9b493c;
   font-size: 13px;
@@ -1563,7 +1540,7 @@ tr[data-record]:hover,
 }
 .toast {
   position: fixed;
-  bottom: 25px;
+  bottom: calc(25px + env(safe-area-inset-bottom));
   left: calc(50% + var(--side) / 2);
   transform: translateX(-50%);
   max-width: min(480px, 90vw);
@@ -1606,7 +1583,7 @@ tr[data-record]:hover,
     --side: 199px;
   }
   .sidebar {
-    padding-inline: 11px;
+    padding-inline: calc(11px + env(safe-area-inset-left)) 11px;
   }
   .brand {
     font-size: 23px;
@@ -1659,7 +1636,7 @@ tr[data-record]:hover,
     --side: 0px;
   }
   .sidebar {
-    width: 230px;
+    width: calc(230px + env(safe-area-inset-left));
     transform: translateX(-100%);
     transition: transform 0.18s;
   }
@@ -1678,7 +1655,7 @@ tr[data-record]:hover,
     display: inline-grid;
   }
   .topbar {
-    height: 59px;
+    height: calc(59px + env(safe-area-inset-top));
   }
   .crumb {
     margin-right: auto;
@@ -1704,7 +1681,7 @@ tr[data-record]:hover,
     padding: 16px 14px 28px;
   }
   .topbar {
-    padding: 0 14px;
+    padding-inline: 14px;
   }
   .top-date {
     display: none;
@@ -1730,9 +1707,6 @@ tr[data-record]:hover,
   .hero p {
     font-size: 13px;
     max-width: 410px;
-  }
-  .hero-coords {
-    display: none;
   }
   .hero:before {
     opacity: 0.68;
@@ -1971,6 +1945,22 @@ tr[data-record]:hover,
     margin-left: auto;
   }
 }
+/* The usual phone widths, 360 to 430 px, where the header was wider than the screen.
+   Settings stay reachable from the side menu when the round button is hidden. */
+@media (max-width: 430px) {
+  .top-right {
+    gap: 7px;
+  }
+  .mode {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 389px) {
+  .avatar {
+    display: none;
+  }
+}
 @media (max-width: 350px) {
   .mobile-brand img,
   .avatar {
@@ -1987,4 +1977,76 @@ tr[data-record]:hover,
   .sidebar {
     transition: none;
   }
+}
+
+/* Dialogs stay between the status bar and the home indicator of a phone. */
+.in-app dialog {
+  inset-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  max-height: calc(100vh - 1.25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+@media (orientation: landscape) {
+  .in-app dialog {
+    inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    max-width: calc(100% - 0.7rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+.setting-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.team-list,
+.home-events ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.team-list li,
+.home-events li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e3e8dd;
+}
+.team-list li > span,
+.home-events li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.team-list small,
+.home-events li > div > span {
+  display: block;
+  color: #5b6b60;
+  font-size: 13px;
+}
+.team-list time,
+.home-events time {
+  color: #5b6b60;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.home-events .hh-event-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border-radius: 9px;
+  background: #e8f1df;
+  color: #2b6645;
+}
+#team-body label {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 570;
+}
+#team-body input {
+  width: 100%;
+  border: 1px solid #cbd5c8;
+  border-radius: 6px;
+  padding: 9px;
 }

@@ -1,15 +1,30 @@
 import { createServer } from 'node:http';
 import { existsSync, createReadStream } from 'node:fs';
-import { realpath, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import account from '../api/account.js';
+import home from '../api/home.js';
+import team from '../api/team.js';
 import workspace from '../api/workspace.js';
+import { startLocalRedis } from './local-redis.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const envFile = path.join(project, '.env.local');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
+// Without a database of its own the preview keeps accounts in memory and prints the sign-in codes here.
+const memoryOnly = !process.env.UPSTASH_REDIS_REST_URL;
+if (memoryOnly) {
+  process.env.LOCAL_PREVIEW = '1';
+  process.env.UPSTASH_REDIS_REST_URL = await startLocalRedis();
+  process.env.UPSTASH_REDIS_REST_TOKEN = 'local';
+  process.env.ADMIN_EMAILS ||= 'admin@example.test';
+}
+const functions = { account, home, team, workspace };
+// The same security headers as on the website.
+const [{ headers: security }] = JSON.parse(await readFile(path.join(project, 'vercel.json'), 'utf8')).headers;
 
 const production = process.argv.includes('--production');
 const publicRoot = await realpath(production ? path.join(project, 'dist') : project).catch(() => {
@@ -27,6 +42,7 @@ const mime = new Map(Object.entries({
   '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
+  '.pdf': 'application/pdf',
   '.ico': 'image/x-icon',
   '.webp': 'image/webp',
   '.png': 'image/png',
@@ -42,7 +58,7 @@ function publicFile(pathname) {
   if (pathname === '/') return 'index.html';
   if (pathname === '/admin' || pathname === '/admin/') return 'admin.html';
   if (pathname === '/household' || pathname === '/household/') return 'household.html';
-  if (['/index.html', '/admin.html', '/household.html', '/sw.js', '/manifest.webmanifest', '/favicon.ico'].includes(pathname)) return pathname.slice(1);
+  if (['/index.html', '/admin.html', '/household.html', '/privacy.html', '/sw.js', '/manifest.webmanifest', '/favicon.ico'].includes(pathname)) return pathname.slice(1);
   const parts = pathname.slice(1).split('/');
   const [base] = parts;
   const extension = path.extname(pathname);
@@ -57,19 +73,19 @@ function reply(res, status, message, headers = {}) {
   res.end(message);
 }
 
-async function api(req, res) {
+async function api(name, req, res) {
   const init = { method: req.method, headers: req.headers };
   if (!['GET', 'HEAD'].includes(req.method)) {
     init.body = Readable.toWeb(req);
     init.duplex = 'half';
   }
-  const response = await workspace.fetch(new Request('http://localhost/api/workspace', init));
+  const response = await functions[name].fetch(new Request(new URL(req.url, 'http://localhost'), init));
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
 }
 
 const server = createServer(async (req, res) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
+  for (const { key, value } of security) res.setHeader(key, value);
   res.setHeader('Cache-Control', 'no-store');
   let pathname;
   try {
@@ -85,16 +101,17 @@ const server = createServer(async (req, res) => {
   }
 
   try {
-    if (pathname === '/api/workspace') {
-      await api(req, res);
+    const name = pathname.startsWith('/api/') && pathname.slice(5);
+    if (name && Object.hasOwn(functions, name)) {
+      await api(name, req, res);
       return;
     }
     if (!['GET', 'HEAD'].includes(req.method)) {
       reply(res, 405, 'Method not allowed.', { Allow: 'GET, HEAD' });
       return;
     }
-    const name = publicFile(pathname);
-    const resolved = name && await realpath(path.join(publicRoot, name));
+    const file = publicFile(pathname);
+    const resolved = file && await realpath(path.join(publicRoot, file));
     const relative = resolved && path.relative(publicRoot, resolved);
     if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || !publicFile('/' + relative.split(path.sep).join('/'))) {
       reply(res, 404, 'File not found.');
@@ -121,4 +138,5 @@ server.on('error', error => {
 });
 server.listen(port, '127.0.0.1', () => {
   console.log('ХөрсӨрх ' + (production ? 'production' : 'development') + ' preview: http://127.0.0.1:' + port);
+  if (memoryOnly) console.log('Бүртгэл санах ойд хадгалагдаж, энэ цонхыг хаахад арилна. Нэвтрэх код энд гарна. Админ: ' + process.env.ADMIN_EMAILS);
 });

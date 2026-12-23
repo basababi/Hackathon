@@ -7,11 +7,11 @@
 .household-page { margin:0; background:#f5f5ef; color:#1e332d; font-family:HomeInter,Inter,"Segoe UI",sans-serif; }
 .hh, .hh-dialog {
   --hh-paper:#fffefa; --hh-ink:#193b30; --hh-muted:#52665d; --hh-line:#d9e1d6;
-  --hh-green:#235b44; --hh-pale:#e8f1df; --hh-plum:#664964;
+  --hh-pale:#e8f1df; 
   font:400 1rem/1.55 HomeInter,Inter,"Segoe UI",sans-serif;
   color:var(--hh-ink); font-synthesis:none;
 }
-.hh { min-height:100dvh; background:#f5f5ef; }
+.hh { min-height:100vh; min-height:100dvh; background:#f5f5ef; }
 .hh *, .hh-dialog *, .hh, .hh-dialog { box-sizing:border-box; }
 .hh [hidden], .hh-dialog [hidden] {display:none!important}
 .hh button,.hh input,.hh select,.hh-dialog button,.hh-dialog input,.hh-dialog select { font:inherit; }
@@ -24,7 +24,9 @@
 .hh h2,.hh-dialog h2 {font-weight:660;font-size:1.16rem;line-height:1.35;letter-spacing:-.032em}
 .hh h3 { font-size:clamp(1.35rem,1.9vw,1.75rem);line-height:1.25;font-weight:650;letter-spacing:-.045em }
 .hh .hh-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.hh .hh-top {background:#163e32;color:#fafff5;}
+.hh .hh-top {background:#163e32;color:#fafff5;padding-top:env(safe-area-inset-top)}
+/* Keeps the phone's clock readable while the page scrolls under it. */
+.household-page::before {content:"";position:fixed;z-index:11;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#163e32}
 .hh-top-inner {display:flex;align-items:center;gap:2rem;min-height:70px;width:min(1156px,100%);margin:auto;padding:0 24px}
 .hh-brand,.hh-switch,.hh-nav button {display:flex;align-items:center;gap:.6rem;border:0;background:none;color:inherit;white-space:nowrap}
 .hh-brand {padding:0;font-size:1.4rem!important;letter-spacing:-.05em;font-weight:730!important}
@@ -103,11 +105,12 @@
 .hh-log-filter select,.hh-dialog select,.hh-dialog input:not([type=radio]){background:#fff;min-height:43px;border:1px solid #c6d1c1;border-radius:7px;color:var(--hh-ink);padding:8px 10px;max-width:100%}
 .hh-log-filter select,.hh-dialog select{appearance:none;padding-right:31px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' width='14' height='14'%3E%3Cpath d='m5 8 5 5 5-5' fill='none' stroke='%23445b4c' stroke-width='2'/%3E%3C/svg%3E");background-position:right 9px center;background-repeat:no-repeat}
 .hh-log-filter{min-width:0}.hh-log-filter select{font:.9rem HomeInter,Inter,sans-serif}
+.hh-footer a{color:inherit}
 .hh-footer{gap:7px;justify-content:center;color:#586954;margin-top:22px;font-size:.83rem;text-align:center}
 .hh-empty{padding:1rem 0}
 .hh-offline{margin-bottom:12px!important;border-radius:8px;background:#fff3d4;padding:10px 12px;color:#705723;font-size:.9rem}
 .hh-notice {position:fixed;z-index:15;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(490px,92vw);padding:10px 16px;background:#183f30;color:#f7faef;border-radius:10px;font-size:.93rem;box-shadow:0 3px 16px #10342526}
-.hh-dialog {padding:0;background:var(--hh-paper);border:1px solid #d5ddce;border-radius:15px;width:min(480px,calc(100% - 24px));max-height:90dvh;box-shadow:0 22px 80px #183d3340}
+.hh-dialog {padding:0;background:var(--hh-paper);border:1px solid #d5ddce;border-radius:15px;width:min(480px,calc(100% - 24px));max-height:90vh;max-height:90dvh;box-shadow:0 22px 80px #183d3340}
 .hh-dialog::backdrop{background:#172d266e}
 .hh-dialog-head,.hh-dialog-foot{padding:14px 18px;gap:10px;justify-content:space-between}
 .hh-dialog-head{border-bottom:1px solid var(--hh-line)}.hh-dialog-head h2{font-size:1.22rem}
@@ -116,7 +119,7 @@
 .hh-dialog-foot{border-top:1px solid var(--hh-line);justify-content:flex-end}
 .hh-form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .hh-form-hint{font-size:.95rem;line-height:1.55;color:var(--hh-muted)}
-.hh-field{display:grid;gap:5px;min-width:0;font-weight:590;font-size:.91rem}
+.hh-field{display:grid;align-content:space-between;gap:5px;min-width:0;font-weight:590;font-size:.91rem}
 .hh-field :is(input,select){width:100%;min-width:0;font-size:16px!important;font-weight:440}
 .hh-choices{margin:0;padding:0;border:none;min-width:0}
 .hh-choices legend{font-weight:610;margin-bottom:7px}
@@ -129,7 +132,8 @@
 .hh-form-error{color:#8c352c;font-size:.91rem}
 .hh-loading,.hh-load-error{max-width:500px;margin:35px auto;padding:20px}
 .hh-load-error .hh-button{margin:12px 8px 0 0}
-.hh-report-action{display:flex;justify-content:flex-end}
+.hh-report-action{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.6rem;margin-top:16px}
+@media(max-width:820px){.hh-top-inner{gap:12px}}
 @media(max-width:760px){
   .hh-top-inner{gap:10px;min-height:62px;padding:0 16px}
   .hh-brand img{width:31px;height:31px}.hh-brand{font-size:1.25rem!important}
@@ -143,7 +147,7 @@
   .hh-status-card .hh-button{margin-top:12px}
   .hh-plan-card h3{margin-top:10px}
   .hh-plan-card>p{margin-top:5px}
-  .hh-nav{position:fixed;z-index:10;bottom:0;left:0;right:0;justify-content:space-evenly;gap:2px;padding:5px 7px calc(5px + env(safe-area-inset-bottom));background:#fcfdf8;border-top:1px solid #d7dfd0}
+  .hh-nav{position:fixed;z-index:10;bottom:0;left:0;right:0;justify-content:space-evenly;gap:2px;padding:5px calc(7px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) calc(7px + env(safe-area-inset-left));background:#fcfdf8;border-top:1px solid #d7dfd0}
   .hh-nav button{justify-content:center;flex:1;min-height:49px;flex-direction:column;gap:2px;padding:4px 3px;color:#586a5f;font-size:.75rem}
   .hh-nav button:hover{background:#eef3e9}
   .hh-nav button[aria-current]{background:#e7f0df;color:#285539}
@@ -156,3 +160,19 @@
   .hh-events time{font-size:.76rem}.hh-events li{gap:8px}
 }
 @media(max-width:374px){.hh-form-pair{grid-template-columns:1fr}.hh-events .hh-event-icon{display:none}.hh-metrics{gap:6px}.hh-log .hh-card-top{align-items:flex-start;flex-wrap:wrap}}
+
+/* Held sideways, a phone has its camera cutout at the side. Text stays clear of it, the header's colour does not. */
+.household-page{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+.hh .hh-top{box-shadow:-100px 0 #163e32,100px 0 #163e32}
+
+/* Dialogs stay between the status bar and the home indicator of a phone. */
+.in-app dialog {
+  inset-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  max-height: calc(100vh - 1.25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+@media (orientation: landscape) {
+  .in-app dialog {
+    inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    max-width: calc(100% - 0.7rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}

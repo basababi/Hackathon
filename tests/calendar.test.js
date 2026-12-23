@@ -28,8 +28,8 @@ test('calendar preserves UTF-8 text, folds at 75 octets, and escapes user-entere
   assert.ok(unfolded.includes('SUMMARY:Био\\\\сорьц\\;\\nбулан\\, ' + 'Хөрс 🌱 '.repeat(12) + ' хэрэглэх'));
 });
 
-test('completed schedules create no download and invalid dates are rejected', () => {
-  assert.equal(downloadCalendar([{ ...reminder, done: true }], [site]), false);
+test('completed schedules create no download and invalid dates are rejected', async () => {
+  assert.equal(await downloadCalendar([{ ...reminder, done: true }], [site]), '');
   assert.throws(() => calendarText([{ ...reminder, due: '2027-02-29' }], [site]), /огноо/);
 });
 

@@ -1,3 +1,5 @@
+import { shareFile } from './native.js';
+
 const encoder = new TextEncoder();
 const zone = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Ulaanbaatar', timeZoneName: 'longOffset' });
 
@@ -32,14 +34,15 @@ function offsetAt(instant) {
   return (sign === '+' ? 1 : -1) * (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000;
 }
 
-function scheduledStart(day) {
+/** 09:00 in Ulaanbaatar on the given day. */
+export function reminderTime(day) {
   const morning = new Date(day + 'T09:00:00Z');
   if (!Number.isFinite(morning.getTime()) || morning.toISOString().slice(0, 10) !== day) {
     throw new Error('Сануулгын огноо буруу байна.');
   }
   // Resolve the offset at the intended local morning, including historical DST.
   const candidate = new Date(morning.getTime() - offsetAt(morning));
-  return timestamp(new Date(morning.getTime() - offsetAt(candidate)));
+  return new Date(morning.getTime() - offsetAt(candidate));
 }
 
 export function calendarText(reminders, sites, now = new Date()) {
@@ -51,7 +54,7 @@ export function calendarText(reminders, sites, now = new Date()) {
     const title = escapeText(reminder.product + ' хэрэглэх');
     const instructions = escapeText(reminder.product + ' · ' + reminder.dose + ' ' + reminder.unit);
     lines.push('BEGIN:VEVENT', 'UID:' + escapeText(reminder.id) + '@soil-monitor.local',
-      'DTSTAMP:' + timestamp(now), 'DTSTART:' + scheduledStart(reminder.due), 'SUMMARY:' + title,
+      'DTSTAMP:' + timestamp(now), 'DTSTART:' + timestamp(reminderTime(reminder.due)), 'SUMMARY:' + title,
       'LOCATION:' + escapeText(locations.get(reminder.siteId) ?? ''), 'DESCRIPTION:' + instructions,
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0S', 'DESCRIPTION:' + instructions, 'END:VALARM',
       'END:VEVENT');
@@ -60,16 +63,7 @@ export function calendarText(reminders, sites, now = new Date()) {
   return lines.map(foldLine).join('\r\n') + '\r\n';
 }
 
-export function downloadCalendar(reminders, sites) {
+export async function downloadCalendar(reminders, sites) {
   const content = calendarText(reminders, sites);
-  if (!content) return false;
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'hursurh-reminders.ics';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return true;
+  return content ? shareFile('hursurh-reminders.ics', content, 'text/calendar;charset=utf-8') : '';
 }

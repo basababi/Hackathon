@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 1000 1414" role="img" aria-label="BioScan жишээ карт" font-family="Arial, sans-serif">
+  <rect width="1000" height="1414" fill="#ffffff"/>
+  <rect x="84" y="72" width="832" height="1270" rx="34" fill="none" stroke="#dce5dc" stroke-width="4"/>
+  <text x="500" y="128" font-size="24" font-weight="700" fill="#24705a" text-anchor="middle">ХӨРСӨРХ · BIOHEAL</text>
+  <text x="500" y="186" font-size="46" font-weight="700" fill="#1f3b31" text-anchor="middle">BioScan жишээ карт</text>
+  <text x="150" y="372" font-size="22" font-weight="700" fill="#1f3b31" text-anchor="start">Аммони · NH₄⁺</text>
+  <rect x="144" y="384" width="132" height="132" rx="12" fill="none" stroke="#7d9488" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="412.5" y="528" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">1 · Бага</text>
+  <text x="537.5" y="528" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">2 · Дунд</text>
+  <text x="662.5" y="528" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">3 · Өндөр</text>
+  <text x="787.5" y="528" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">4 · Маш өндөр</text>
+  <text x="150" y="562" font-size="22" font-weight="700" fill="#1f3b31" text-anchor="start">Нитрат · NO₃⁻</text>
+  <rect x="144" y="574" width="132" height="132" rx="12" fill="none" stroke="#7d9488" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="412.5" y="718" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">1 · Бага</text>
+  <text x="537.5" y="718" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">2 · Дунд</text>
+  <text x="662.5" y="718" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">3 · Өндөр</text>
+  <text x="787.5" y="718" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">4 · Маш өндөр</text>
+  <text x="150" y="752" font-size="22" font-weight="700" fill="#1f3b31" text-anchor="start">Хүчиллэг / шүлтлэг · pH</text>
+  <rect x="144" y="764" width="132" height="132" rx="12" fill="none" stroke="#7d9488" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="400" y="908" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">Хүчиллэг</text>
+  <text x="500" y="908" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle"></text>
+  <text x="600" y="908" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">Саармаг</text>
+  <text x="700" y="908" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle"></text>
+  <text x="800" y="908" font-size="16" font-weight="400" fill="#43584d" text-anchor="middle">Шүлтлэг</text>
+  <rect x="42.0" y="42.0" width="110" height="110" fill="#df3d36"/>
+  <rect x="848.0" y="42.0" width="110" height="110" fill="#168754"/>
+  <rect x="848.0" y="1262.0" width="110" height="110" fill="#2565d4"/>
+  <rect x="42.0" y="1262.0" width="110" height="110" fill="#efbd26"/>
+  <rect x="170.0" y="255.0" width="60" height="60" fill="#e6e6e6"/>
+  <rect x="236.6" y="255.0" width="60" height="60" fill="#c8463c"/>
+  <rect x="303.2" y="255.0" width="60" height="60" fill="#8c8c8c"/>
+  <rect x="369.8" y="255.0" width="60" height="60" fill="#e8c33a"/>
+  <rect x="436.4" y="255.0" width="60" height="60" fill="#c64f8e"/>
+  <rect x="503.0" y="255.0" width="60" height="60" fill="#2b2b2b"/>
+  <rect x="569.6" y="255.0" width="60" height="60" fill="#3e62b0"/>
+  <rect x="636.2" y="255.0" width="60" height="60" fill="#f2c9d3"/>
+  <rect x="702.8" y="255.0" width="60" height="60" fill="#4e9a4b"/>
+  <rect x="769.4" y="255.0" width="60" height="60" fill="#8a5a32"/>
+  <rect x="170.0" y="960.0" width="60" height="60" fill="#e08a3c"/>
+  <rect x="236.6" y="960.0" width="60" height="60" fill="#bdbdbd"/>
+  <rect x="303.2" y="960.0" width="60" height="60" fill="#7b4fa0"/>
+  <rect x="369.8" y="960.0" width="60" height="60" fill="#d9e6a8"/>
+  <rect x="436.4" y="960.0" width="60" height="60" fill="#5a5a5a"/>
+  <rect x="503.0" y="960.0" width="60" height="60" fill="#3aa0b5"/>
+  <rect x="569.6" y="960.0" width="60" height="60" fill="#f6e7b0"/>
+  <rect x="636.2" y="960.0" width="60" height="60" fill="#a31d5e"/>
+  <rect x="702.8" y="960.0" width="60" height="60" fill="#b7d9e8"/>
+  <rect x="769.4" y="960.0" width="60" height="60" fill="#6e7f3a"/>
+  <rect x="362.5" y="400.0" width="100" height="100" fill="#f7f0c8"/>
+  <rect x="487.5" y="400.0" width="100" height="100" fill="#f0cf6b"/>
+  <rect x="612.5" y="400.0" width="100" height="100" fill="#dd9a33"/>
+  <rect x="737.5" y="400.0" width="100" height="100" fill="#a85a1e"/>
+  <rect x="164.0" y="404.0" width="92" height="92" fill="#dd9a33"/>
+  <rect x="362.5" y="590.0" width="100" height="100" fill="#f9ebef"/>
+  <rect x="487.5" y="590.0" width="100" height="100" fill="#efa9c2"/>
+  <rect x="612.5" y="590.0" width="100" height="100" fill="#d9558c"/>
+  <rect x="737.5" y="590.0" width="100" height="100" fill="#a31d5e"/>
+  <rect x="164.0" y="594.0" width="92" height="92" fill="#efa9c2"/>
+  <rect x="360.0" y="780.0" width="80" height="100" fill="#e2603a"/>
+  <rect x="460.0" y="780.0" width="80" height="100" fill="#edb23c"/>
+  <rect x="560.0" y="780.0" width="80" height="100" fill="#b7c443"/>
+  <rect x="660.0" y="780.0" width="80" height="100" fill="#3f9a5b"/>
+  <rect x="760.0" y="780.0" width="80" height="100" fill="#2f6c9e"/>
+  <rect x="164.0" y="784.0" width="92" height="92" fill="#3f9a5b"/>
+  <text x="160" y="1085" font-size="21" font-weight="700" fill="#1f3b31" text-anchor="start">Ашиглах</text>
+  <text x="160" y="1121" font-size="18" font-weight="400" fill="#43584d" text-anchor="start">1. Картыг өнгөт принтерээр цагаан, гялгар биш цаасан дээр хэвлэнэ.</text>
+  <text x="160" y="1153" font-size="18" font-weight="400" fill="#43584d" text-anchor="start">2. Урвалд орсон тестийн цаасаа хар тэмдгийг бүтэн далдалж тавина.</text>
+  <text x="160" y="1185" font-size="18" font-weight="400" fill="#43584d" text-anchor="start">3. Сүүдэр, гялбаагүй газар дөрвөн өнгөт буланг бүтэн багтааж уншуулна.</text>
+  <text x="500" y="1262" font-size="16" font-weight="700" fill="#825112" text-anchor="middle">BS-1 · Урьдчилсан хувилбар</text>
+  <text x="500" y="1288" font-size="16" font-weight="400" fill="#825112" text-anchor="middle">Өнгөний шатлал лабораторийн дүнтэй хараахан тулгагдаагүй.</text>
+</svg>

@@ -2,6 +2,7 @@ import { evaluateReading, measurePatch } from './color-reading.js';
 import { statusNames as levels, todayKey } from './data.js';
 import { icon as sharedIcon } from './icons.js';
 import { downloadCalendar } from './calendar.js';
+import { blankPoster, cameraProblem, currentPosition, inApp } from './native.js';
 import { fieldDateTime, measurementInstant, nextDueDay, undoIssue } from './schedule.js';
 const sampleNames = { test: 'Тестийн өнгө', low: 'Бага', medium: 'Дунд', high: 'Өндөр' };
 const icons = {
@@ -77,11 +78,11 @@ function hex(rgb) {
   return '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
-export const photoFields = `<section data-wf="photoPanel" class="wf-photo-panel">
-  <div class="wf-media" data-wf="media"><div class="wf-empty" data-wf="placeholder">
+const photoFields = `<section data-wf="photoPanel" class="wf-photo-panel">
+  <div class="wf-media"><div class="wf-empty" data-wf="placeholder">
     <span class="wf-photo-symbol">${icon('camera')}</span><strong>Тестийн зургаа оруулна уу</strong>
     <p>Тест болон иж бүрдлийн бага, дунд, өндөр түвшний өнгөний лавлахыг нэг гэрэлд хамтад нь авна уу.</p>
-    </div><video data-wf="video" muted playsinline hidden></video>
+    </div><video data-wf="video" muted playsinline hidden poster="${blankPoster}"></video>
     <canvas data-wf="preview" tabindex="0" role="button" aria-label="Өнгө сонгох зураг. Цэгийг сумтай товчоор зөөж, Enter товчоор сонгоно." hidden></canvas></div>
   <input type="file" accept="image/*" data-wf="file" hidden><input type="file" accept="image/*" capture="environment" data-wf="nativeCamera" hidden>
   <div class="wf-media-actions"><button type="button" class="wf-btn" data-wf="camera">${icon('camera')}Камер нээх</button>
@@ -90,16 +91,14 @@ export const photoFields = `<section data-wf="photoPanel" class="wf-photo-panel"
   <p data-wf="photoMessage" class="wf-tip" role="status" hidden></p>
   </section>`;
 
-export function photoReader(dialog, invalidate, onResult = () => {}, options = {}) {
+function photoReader(dialog, invalidate, onResult) {
   const video = el(dialog, 'video');
   const preview = el(dialog, 'preview');
   const raw = document.createElement('canvas');
   const ctx = raw.getContext('2d', { willReadFrequently: true });
   const view = preview.getContext('2d');
   const samples = {};
-  const names = options.sampleNames || sampleNames;
-  const evaluate = options.evaluate || evaluateReading;
-  const keys = Object.keys(names);
+  const keys = Object.keys(sampleNames);
   const buttons = {};
   let active = 'test', method = '', stream, revision = 0, cursor = { x: 0, y: 0 }, keyboard = false;
   const message = (content) => {
@@ -129,7 +128,7 @@ export function photoReader(dialog, invalidate, onResult = () => {}, options = {
       view.strokeStyle = '#fff'; view.lineWidth = Math.max(1, size * 0.17); view.stroke();
       view.font = `bold ${Math.max(10, size * 1.3)}px sans-serif`;
       view.textBaseline = 'bottom'; view.textAlign = 'left';
-      const label = names[key];
+      const label = sampleNames[key];
       view.lineWidth = Math.max(2, size * 0.25); view.strokeStyle = '#20352d';
       view.strokeText(label, point.x + size, point.y - size / 2);
       view.fillStyle = '#fff'; view.fillText(label, point.x + size, point.y - size / 2);
@@ -145,15 +144,15 @@ export function photoReader(dialog, invalidate, onResult = () => {}, options = {
       const button = buttons[key];
       button.setAttribute('aria-pressed', String(key === active));
       button.firstElementChild.style.backgroundColor = samples[key] ? hex(samples[key].rgb) : '';
-      button.title = samples[key] ? `${names[key]} ${hex(samples[key].rgb)}` : names[key];
+      button.title = samples[key] ? `${sampleNames[key]} ${hex(samples[key].rgb)}` : sampleNames[key];
     }
-    el(dialog, 'instruction').textContent = active ? `Зургаас «${names[active]}» хэсгийн голд дарна уу.` : 'Өнгөний цэгийг засах бол доорх нэрийг сонгоно уу.';
+    el(dialog, 'instruction').textContent = active ? `Зургаас «${sampleNames[active]}» хэсгийн голд дарна уу.` : 'Өнгөний цэгийг засах бол доорх нэрийг сонгоно уу.';
     draw();
   }
   for (const key of keys) {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'wf-swatch';
-     button.innerHTML = `<i aria-hidden="true"></i>${names[key]}`;
+     button.innerHTML = `<i aria-hidden="true"></i>${sampleNames[key]}`;
     button.onclick = () => { active = key; refresh(); };
     el(dialog, 'swatches').append(button); buttons[key] = button;
   }
@@ -163,7 +162,7 @@ export function photoReader(dialog, invalidate, onResult = () => {}, options = {
     active = keys.find(key => !samples[key]) || '';
     invalidate(); refresh();
     if (!active) {
-      const result = evaluate(samples);
+      const result = evaluateReading(samples);
       onResult(result);
       message(result.message || (result.issue ? 'Тодорхойгүй. Дахин зураг авна уу.' : `Хамгийн ойролцоо лавлах өнгө — ${levels[result.status]}. Иж бүрдлийн заавартай тулгаж, түвшнийг доор баталгаажуулна уу.`));
     }
@@ -233,15 +232,15 @@ export function photoReader(dialog, invalidate, onResult = () => {}, options = {
       el(dialog, 'placeholder').hidden = true; await video.play();
       if (revision !== version) return;
       cameraButton.innerHTML = `${icon('camera')}Зураг авах`; message('Тест, өнгөний лавлахаа кадрт багтааж зураг авна уу.');
-    } catch {
-      if (revision === version) { stopCamera(); message('Камерт хандах боломжгүй байна. Камерын зөвшөөрлөө шалгах эсвэл зураг оруулна уу.'); }
+    } catch (error) {
+      if (revision === version) { stopCamera(); message(cameraProblem(error, 'зураг оруулна уу')); }
     }
   };
   dialog.addEventListener('close', stopCamera, { once: true });
   return { stopCamera, getReading() {
     if (stream || !method || !keys.every(key => samples[key])) return null;
-    const values = keys.map(key => `${names[key]} ${hex(samples[key].rgb)}`).join(', ');
-    const result = evaluate(samples);
+    const values = keys.map(key => `${sampleNames[key]} ${hex(samples[key].rgb)}`).join(', ');
+    const result = evaluateReading(samples);
     return { method, status: result.status, issue: result.issue, note: `${values}. Зургийн үнэлгээ — ${levels[result.status]}. ${result.message}`.trim() };
   } };
 }
@@ -285,16 +284,15 @@ export function openTest({ sites = [], siteId, kitNames = [], onSave }) {
   const syncSite = () => { newSite.disabled = newSite.hidden = picker.value !== newSiteOption; };
   picker.onchange = syncSite; syncSite();
   const locate = el(dialog, 'locate'), geoStatus = el(dialog, 'geoStatus');
-  locate.onclick = () => {
-    if (!navigator.geolocation) { geoStatus.textContent = 'Координатыг гараар оруулна уу.'; return; }
+  locate.onclick = async () => {
     locate.disabled = true; geoStatus.textContent = 'Байршил тогтоож байна…';
-    navigator.geolocation.getCurrentPosition(position => {
-      fields.lat.value = position.coords.latitude.toFixed(6);
-      fields.lng.value = position.coords.longitude.toFixed(6);
-      locate.disabled = false; geoStatus.textContent = 'Одоогийн байршлыг орууллаа.';
-    }, () => {
-      locate.disabled = false; geoStatus.textContent = 'Байршил авах боломжгүй байна. Координатыг гараар оруулна уу.';
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+    try {
+      const { lat, lng } = await currentPosition();
+      fields.lat.value = lat.toFixed(6);
+      fields.lng.value = lng.toFixed(6);
+      geoStatus.textContent = 'Одоогийн байршлыг орууллаа.';
+    } catch { geoStatus.textContent = 'Байршил авах боломжгүй байна. Координатыг гараар оруулна уу.'; }
+    locate.disabled = false;
   };
   for (const [value, label] of Object.entries(levels)) fields.status.add(new Option(label, value));
   const recordId = crypto.randomUUID(), newSiteId = crypto.randomUUID();
@@ -420,7 +418,7 @@ export function openReminderDetail({ reminder, site, reminders = [], onToggle, o
     <p class="wf-field-hint">Файлыг календарьтаа оруулбал товлосон өдрийн 09:00 цагт (Улаанбаатар) сануулна.</p>`;
   const controls = `<button class="wf-btn wf-danger" type="button" data-wf="delete">Устгах</button>
     <button class="wf-btn wf-primary" type="button" data-wf="toggle"></button>`;
-  const { dialog, form, save } = openDialog('Био-бэлдмэлийн сануулга', 'Товлосон ажил, гүйцэтгэлийн мэдээлэл.', 'calendar', body, controls);
+  const { dialog, form, save, showError } = openDialog('Био-бэлдмэлийн сануулга', 'Товлосон ажил, гүйцэтгэлийн мэдээлэл.', 'calendar', body, controls);
   form.onsubmit = event => event.preventDefault();
   el(dialog, 'site').textContent = site?.name || 'Хяналтын цэг тодорхойгүй';
   el(dialog, 'product').textContent = reminder.product;
@@ -428,8 +426,9 @@ export function openReminderDetail({ reminder, site, reminders = [], onToggle, o
   el(dialog, 'date').textContent = reminder.due.replaceAll('-', '.');
   el(dialog, 'state').textContent = reminder.done ? 'Гүйцэтгэсэн' : 'Хүлээгдэж буй';
   const calendar = el(dialog, 'calendar');
-  calendar.hidden = calendar.nextElementSibling.hidden = !!reminder.done;
-  calendar.onclick = () => downloadCalendar([reminder], site ? [site] : []);
+  // The app reminds by itself, see reminders.js.
+  calendar.hidden = calendar.nextElementSibling.hidden = inApp || !!reminder.done;
+  calendar.onclick = () => downloadCalendar([reminder], site ? [site] : []).catch(error => showError(error.message));
   const toggle = el(dialog, 'toggle'), del = el(dialog, 'delete');
   if (reminder.completedOn) {
     el(dialog, 'completedRow').hidden = false;

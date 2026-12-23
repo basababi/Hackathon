@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same rules for Android 11 and older. -->
+<full-backup-content>
+    <include domain="file" path="household.json" />
+    <include domain="file" path="household.previous.json" />
+    <include domain="file" path="records.json" />
+    <include domain="file" path="records.previous.json" />
+</full-backup-content>

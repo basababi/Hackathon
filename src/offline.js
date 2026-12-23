@@ -1,5 +1,8 @@
-export async function enableOffline(admin = false) {
-  if (!("serviceWorker" in navigator)) return;
+import { inApp } from "./native.js";
+
+export async function enableOffline() {
+  // The installed app already has every file. A cached copy would hide its updates.
+  if (inApp || !("serviceWorker" in navigator)) return;
   try {
     const hadController = Boolean(navigator.serviceWorker.controller);
     if (hadController) {
@@ -14,10 +17,6 @@ export async function enableOffline(admin = false) {
     }
     const registration = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
     await registration.update();
-    if (admin) {
-      const registration = await navigator.serviceWorker.ready;
-      registration.active?.postMessage({type:"cache-admin"});
-    }
   } catch {
     // The application still works online in browsers that disable service workers.
   }

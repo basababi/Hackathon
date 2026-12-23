@@ -7,6 +7,7 @@
   inset: 0;
   box-sizing: border-box;
   width: min(36rem, calc(100vw - 2rem));
+  max-height: min(88vh, 55rem);
   max-height: min(88dvh, 55rem);
   max-width: none;
   margin: auto;
@@ -17,7 +18,7 @@
   border: 1px solid #d3e0d8;
   border-radius: 1.1rem;
   box-shadow: 0 24px 90px #142f2440;
-  font: 400 1rem/1.5 Inter, "Segoe UI", Arial, sans-serif;
+  font: 400 1rem/1.5 Inter, HomeInter, "Segoe UI", Arial, sans-serif;
 }
 .wf-dialog[open] { display: flex; }
 .wf-dialog::backdrop { background: #12271f65; backdrop-filter: blur(3px); }
@@ -132,12 +133,20 @@
 .wf-swatch[aria-pressed="true"] { border-color: #428a71; background: #edf8f1; }
 .wf-swatch i { width: .9rem; height: .9rem; border-radius: 50%; border: 1px solid #849b8e; background: transparent; }
 .wf-error { margin: 0; padding: .7rem .85rem; border: 1px solid #e5baba; border-radius: .55rem; color: #822d2a; background: #fff6f4; font-size: .875rem; }
+.wf-step { display: flex; flex-direction: column; gap: inherit; }
+.wf-check { display: flex; align-items: flex-start; gap: .65rem; font-size: .9375rem; line-height: 1.45; cursor: pointer; }
+.wf-check input { flex: none; width: 1.25rem; height: 1.25rem; margin: .05rem 0 0; accent-color: var(--wf-green); }
+.wf-check a { color: var(--wf-green); }
+.wf-dialog .wf-code { max-width: 13rem; font-size: 1.5rem; font-weight: 650; letter-spacing: .22em; }
+.wf-remove { color: #9c3737; }
+.wf-delete { color: #fff; background: #9c3737; border-color: #9c3737; }
+.wf-delete:hover { background: #842c2c; }
 .wf-details { display: grid; gap: 0; margin: 0; }
 .wf-details > div { display: grid; grid-template-columns: 1fr 1.25fr; gap: .75rem; border-bottom: 1px solid #e6ede7; padding: .75rem 0; }
 .wf-details dt { color: var(--wf-muted); font-size: .875rem; }
 .wf-details dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-weight: 600; font-size: .9375rem; }
 @media (max-width: 480px) {
-  .wf-dialog { width: calc(100vw - 1rem); max-height: calc(100dvh - 1.25rem); border-radius: .85rem; }
+  .wf-dialog { width: calc(100vw - 1rem); max-height: calc(100vh - 1.25rem); max-height: calc(100dvh - 1.25rem); border-radius: .85rem; }
   .wf-head, .wf-body { padding: 1rem; }
   .wf-footer { padding: .75rem 1rem; }
   .wf-head { gap: .55rem; }
@@ -145,3 +154,9 @@
   .wf-head h2 { font-size: 1.1rem; }
   .wf-mode button, .wf-media-actions .wf-btn { font-size: .825rem !important; }
 }
+.wf-policy { font-size: .9375rem; line-height: 1.6; }
+.wf-policy h2 { margin: 1.3rem 0 .3rem; font-size: 1.05rem; }
+.wf-policy :is(p, ul, ol) { margin: .5rem 0; }
+.wf-policy :is(ul, ol) { padding-left: 1.2rem; }
+.wf-policy li { margin: .35rem 0; }
+.wf-policy a { color: var(--wf-green); }

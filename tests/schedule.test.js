@@ -6,7 +6,8 @@ import {
 } from '../src/schedule.js';
 import { changesBetween, mergeChanges } from '../src/store.js';
 import { validEntity } from '../src/schema.js';
-import workspace from '../api/workspace.js';
+import { redis } from '../server/redis.js';
+import { startServer } from './server.js';
 
 const single = { id: 'r1', siteId: 's1', due: '2028-02-28', product: 'A', dose: 1.5, unit: 'мл', done: false };
 const series = { ...single, seriesId: single.id, repeatDays: 1 };
@@ -101,45 +102,21 @@ test('field measurement minutes use Ulaanbaatar time and preserve the default ti
 });
 
 test('shared API merges simultaneous completion, preserves a later cancellation and rejects invalid input atomically', async t => {
-  const key = 'test-schedule-workspace-secret-key';
-  const config = {
-    WORKSPACE_ACCESS_TOKEN: key,
-    UPSTASH_REDIS_REST_URL: 'https://test.example.test',
-    UPSTASH_REDIS_REST_TOKEN: 'test-token'
-  };
-  for (const [name, value] of Object.entries(config)) {
-    const original = process.env[name];
-    process.env[name] = value;
-    t.after(() => {
-      if (original === undefined) delete process.env[name];
-      else process.env[name] = original;
-    });
-  }
+  const server = await startServer(t);
+  const { token } = await server.signIn('owner@example.test');
   const original = { sites: [{ id: 's1', name: 'Site', lat: 47, lng: 106 }], records: [], reminders: [series] };
-  let stored = JSON.stringify(original);
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url, config.UPSTASH_REDIS_REST_URL);
-    const [command, , , , expected, next] = JSON.parse(options.body);
-    if (command === 'GET') return Response.json({ result: stored });
-    assert.equal(command, 'EVAL');
-    if (stored !== expected) return Response.json({ result: 0 });
-    stored = next;
-    return Response.json({ result: 1 });
-  });
-  const patch = changes => workspace.fetch(new Request('https://app.example.test/api/workspace', {
-    method: 'PATCH',
-    headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-    body: JSON.stringify({ changes })
-  }));
+  await redis('SET', 'khurs:workspace:v1', JSON.stringify(original));
+  const stored = async () => JSON.parse(await redis('GET', 'khurs:workspace:v1'));
+  const patch = changes => server.ask('workspace', { token, method: 'PATCH', body: { changes } });
   const completed = { ...original, reminders: finish(original.reminders) };
   const completion = changesBetween(original, completed);
   const simultaneous = await Promise.all([patch(completion), patch(completion)]);
   assert.deepEqual(simultaneous.map(response => response.status), [200, 200]);
-  assert.deepEqual(JSON.parse(stored), completed);
+  assert.deepEqual(await stored(), completed);
   const stopped = { ...completed, reminders: [completed.reminders[0]] };
   assert.equal((await patch(changesBetween(completed, stopped))).status, 200);
   assert.equal((await patch(completion)).status, 409);
-  assert.deepEqual(JSON.parse(stored), stopped);
+  assert.deepEqual(await stored(), stopped);
   const tooMany = { ...stopped, reminders: [
     ...completed.reminders,
     { ...series, id: 'r1:2028-03-01', due: '2028-03-01' }
@@ -148,5 +125,5 @@ test('shared API merges simultaneous completion, preserves a later cancellation 
   const future = new Date(Date.now() + 86400000).toISOString();
   const next = { ...stopped, records: [{ id: 't1', siteId: 's1', date: future, method: 'manual', status: 'low' }] };
   assert.equal((await patch(changesBetween(stopped, next))).status, 422);
-  assert.deepEqual(JSON.parse(stored), stopped);
+  assert.deepEqual(await stored(), stopped);
 });

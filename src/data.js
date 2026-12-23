@@ -1,3 +1,6 @@
+// Raise this when the privacy policy changes in a way that people must agree to again.
+export const consentVersion = "2026-12-23";
+export const districts = ["Багануур", "Багахангай", "Баянгол", "Баянзүрх", "Налайх", "Сонгинохайрхан", "Сүхбаатар", "Хан-Уул", "Чингэлтэй"];
 export const statusNames = {
   low: "Бага",
   medium: "Дунд",
@@ -32,6 +35,13 @@ export function dayKey(offset = 0, now = new Date()) {
 export function displayDate(input) {
   const key = input.length === 10 ? input : todayKey(new Date(input));
   return key.replaceAll("-", ".");
+}
+const weekdays = ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"];
+// Browsers ship no Mongolian date names and silently fall back to English.
+export function longDate(date = new Date()) {
+  const key = todayKey(date);
+  const [year, month, day] = key.split("-").map(Number);
+  return `${year} оны ${month}-р сарын ${day}, ${weekdays[new Date(key + "T00:00:00Z").getUTCDay()]}`;
 }
 export function latestBySite(records) {
   const result = new Map();

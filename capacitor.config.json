@@ -1,0 +1,11 @@
+{
+  "appId": "mn.hursurh.app",
+  "appName": "ХөрсӨрх",
+  "webDir": "dist-app",
+  "appendUserAgent": "HursUrh/1.0",
+  "backgroundColor": "#f5f5ef",
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover" },
+    "LocalNotifications": { "smallIcon": "ic_stat_hursurh", "iconColor": "#02462E" }
+  }
+}

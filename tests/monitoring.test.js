@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { upgradeDemoFixtureKits } from "../src/store.js";
-import {
+import { longDate,
   makeSeed,
   latestBySite,
   monthlySeries,
@@ -65,4 +65,8 @@ test("only original legacy demo fixtures receive the sample kit on upgrade", () 
   assert.strictEqual(next.records[1], edited);
   assert.strictEqual(next.records[2], custom);
   assert.strictEqual(upgradeDemoFixtureKits(next, seed), next);
+});
+
+test("long dates are Mongolian and follow the Ulaanbaatar day", () => {
+  assert.equal(longDate(new Date("2026-12-22T17:00:00Z")), "2026 оны 12-р сарын 23, Лхагва");
 });
