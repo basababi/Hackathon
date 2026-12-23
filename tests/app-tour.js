@@ -1,5 +1,5 @@
-// Walks through the app's main screens by itself. The iOS job of .github/workflows/app.yml adds this
-// file to its simulator build, because the team has no Mac. It never goes into a store build.
+// Walks through the app's main screens by itself. The Android and iOS jobs of .github/workflows/app.yml
+// add this file to their test builds. It never goes into a store build.
 //
 // At each stop it writes a name to tour.txt and waits until the job has taken a picture and deleted
 // the file. At the end the file says "done", or "failed" and why.

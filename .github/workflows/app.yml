@@ -30,6 +30,18 @@ jobs:
         working-directory: android
       - uses: actions/upload-artifact@v4
         with: { name: hursurh-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      - name: Add the self-walking tour and build again for the emulator
+        run: |
+          pages=android/app/src/main/assets/public
+          cp tests/app-tour.js "$pages/src/"
+          for page in index household admin; do echo '<script type="module" src="/src/app-tour.js"></script>' >> "$pages/$page.html"; done
+          cd android && ./gradlew assembleDebug
+      - name: Walk through the app on an Android phone
+        timeout-minutes: 20
+        run: bash tests/android-tour.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-pictures, path: pictures }
   ios:
     runs-on: macos-26
     steps:
