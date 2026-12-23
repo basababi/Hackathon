@@ -1,5 +1,5 @@
 import { todayKey } from "./data.js";
-import { keepCopy, readCopy } from "./native.js";
+import { copyIsOld, keepCopy, readCopy } from "./native.js";
 import { calendarDay, nextDueDay } from "./schedule.js";
 import { allowedFields, validTimestamp } from "./schema.js";
 
@@ -583,7 +583,7 @@ async function transaction(change) {
           ),
       );
     tx.oncomplete = () => {
-      if (result !== request.result) keepCopy("household", result);
+      if (copyIsOld("household", copied, result) || result !== request.result) keepCopy("household", result);
       if (changed) {
         try {
           getChannel()?.postMessage(result.revision);

@@ -99,6 +99,13 @@ export function keepCopy(name, value) {
   }).catch(() => { /* The database already holds the change. The next save tries again. */ });
   return writing;
 }
+/** True once for a page. One that closed right after a save may have left an older copy behind. */
+const compared = new Set();
+export function copyIsOld(name, copy, value) {
+  if (!inApp || compared.has(name)) return false;
+  compared.add(name);
+  return JSON.stringify(copy) !== JSON.stringify(value);
+}
 export async function readCopy(name, check) {
   if (!inApp) return null;
   for (const path of copies(name)) {

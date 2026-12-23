@@ -1,4 +1,4 @@
-import { inApp, keepCopy, readCopy } from './native.js';
+import { copyIsOld, inApp, keepCopy, readCopy } from './native.js';
 import { guardScheduleReplay, validScheduleSeries } from './schedule.js';
 import { call, currentAccount, refreshAccount } from './session.js';
 const collections = ['sites', 'records', 'reminders'];
@@ -143,7 +143,7 @@ async function localState(seed, changes = [], transform) {
       }
     };
     tx.oncomplete = () => {
-      if (key === 'field' && result !== request.result) keepCopy('records', result);
+      if (key === 'field' && (copyIsOld('records', recovered, result) || result !== request.result)) keepCopy('records', result);
       resolve(result);
     };
     tx.onabort = () => reject(problem ?? failure('STORAGE', 'Төхөөрөмжид хадгалж чадсангүй. Төхөөрөмжийн сул зайг шалгана уу.'));

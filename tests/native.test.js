@@ -110,6 +110,12 @@ test('the second copy survives an interrupted write', async () => {
   assert.equal(await native.readCopy('records', check), null);
 });
 
+test('a page checks once whether the copy fell behind the database', () => {
+  assert.equal(native.copyIsOld('household', { revision: 6 }, { revision: 7 }), true);
+  assert.equal(native.copyIsOld('household', { revision: 6 }, { revision: 7 }), false, 'every later save writes the copy itself');
+  assert.equal(native.copyIsOld('records', { sites: [] }, { sites: [] }), false);
+});
+
 test('back closes the dialog, then the page, and only leaves from the start page', () => {
   const dialog = { dispatchEvent: () => true, close: () => calls.push('close') };
   calls.length = 0;
