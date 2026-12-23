@@ -2,7 +2,7 @@
 // add this file to their test builds. It never goes into a store build.
 //
 // At each stop it writes a name to tour.txt and waits until the job has taken a picture and deleted
-// the file. At the end the file says "done", or "failed" and why.
+// the file. At the end the file says "done" with the screen's measures, or "failed" and why.
 import { dayKey } from '/src/data.js';
 import { applyHomeCommand, emptyHome, restoreHome } from '/src/home-store.js';
 import { labFromLinear } from '/src/card-reader.js';
@@ -25,11 +25,31 @@ async function press(selector) {
   (await find(selector)).click();
   await sleep(500);
 }
+// Nothing may be wider than the screen, and no button may lie under the clock or the home bar.
+function measure(name) {
+  const probe = document.createElement('i');
+  probe.style.cssText = 'position:fixed;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);visibility:hidden';
+  document.body.append(probe);
+  const { top, bottom } = probe.getBoundingClientRect();
+  probe.remove();
+  const wide = document.documentElement.scrollWidth - innerWidth;
+  if (wide > 0) throw new Error(`${name} is ${wide}px wider than the screen`);
+  const controls = document.querySelector('dialog[open]')
+    ? 'dialog[open] .wf-head button, dialog[open] .wf-footer button'
+    : '.mast a, .mast summary, .hh-top button, .hh-nav button, .topbar button, .topbar a';
+  const boxes = [...document.querySelectorAll(controls)].map(item => item.getBoundingClientRect()).filter(box => box.height);
+  if (!boxes.length) throw new Error(name + ' has no buttons to measure');
+  const covered = boxes.filter(box => box.top < top - 1 || box.bottom > bottom + 1);
+  if (covered.length) throw new Error(`${name}: ${covered.length} buttons outside ${Math.round(top)} to ${Math.round(bottom)}, the first at ${Math.round(covered[0].top)} to ${Math.round(covered[0].bottom)}`);
+  return `screen ${innerWidth} × ${innerHeight}, free from ${Math.round(top)} to ${Math.round(bottom)}`;
+}
 async function picture(name) {
   document.activeElement?.blur();
   await sleep(700);
+  const size = measure(name);
   await tell(name);
   await until(() => Filesystem.readFile(note).then(() => false, () => true), 'the picture ' + name, 60);
+  return size;
 }
 
 // Seven weeks of a household, made with the app's own rules on the days they belong to.
@@ -84,6 +104,9 @@ const pages = {
     await picture('4-plan');
     await press('[data-page="journal"]');
     await picture('5-journal');
+    await press('[data-hh="signin"]');
+    await picture('8-sign-in');
+    await press('dialog [data-wf="cancel"]');
     const copy = JSON.parse((await Filesystem.readFile({ ...note, path: 'household.json' })).data);
     if (copy.events.length !== Number(localStorage.tour)) throw new Error('the copy of the records is not complete');
     localStorage.setItem('terrasense-local-mode', 'demo');
@@ -95,8 +118,7 @@ const pages = {
     await picture('6-dashboard');
     location.hash = 'map';
     await sleep(2500);
-    await picture('7-map');
-    await tell('done');
+    await tell('done: ' + await picture('7-map'));
   },
 };
 const page = location.pathname.replace(/^\/|\.html$/g, '') || 'index';

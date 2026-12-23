@@ -10,8 +10,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
@@ -19,19 +19,20 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
       - run: node scripts/build-app.mjs && npx cap sync android
       - run: ./gradlew assembleDebug lintRelease
         working-directory: android
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: hursurh-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
       - name: Add the self-walking tour and build again for the emulator
         run: |
+          APP_API_URL=https://team.example node scripts/build-app.mjs && npx cap sync android
           pages=android/app/src/main/assets/public
           cp tests/app-tour.js "$pages/src/"
           for page in index household admin; do echo '<script type="module" src="/src/app-tour.js"></script>' >> "$pages/$page.html"; done
@@ -39,17 +40,18 @@ jobs:
       - name: Walk through the app on an Android phone
         timeout-minutes: 20
         run: bash tests/android-tour.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: android-pictures, path: pictures }
   ios:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: node scripts/build-app.mjs && npx cap sync ios
+      # Any address will do: it makes the sign-in windows part of the app, and the tour does not send anything.
+      - run: APP_API_URL=https://team.example node scripts/build-app.mjs && npx cap sync ios
       - name: Add the self-walking tour to this test build
         working-directory: ios/App/App/public
         run: |
@@ -78,14 +80,14 @@ jobs:
             name=$(cat "$stop" 2>/dev/null || true)
             case "$name" in
               '') ;;
-              done) exit 0 ;;
-              failed*) echo "$name"; break ;;
+              done*) echo "::notice::$(ls pictures | wc -l) pictures, $name"; exit 0 ;;
+              failed*) echo "::error::$name"; break ;;
               *) xcrun simctl io "$device" screenshot "pictures/$name.png"; rm "$stop" ;;
             esac
             sleep 1
           done
           xcrun simctl io "$device" screenshot pictures/stopped-here.png
           exit 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ios-pictures, path: pictures }
