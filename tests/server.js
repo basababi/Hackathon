@@ -1,13 +1,14 @@
 // A whole server in memory for the tests: storage, and a mailbox that keeps the codes.
 // With REAL_REDIS set to an address that speaks Upstash's REST API, the same tests run against a real Redis.
 import account from '../api/account.js';
+import app from '../api/app.js';
 import home from '../api/home.js';
 import team from '../api/team.js';
 import workspace from '../api/workspace.js';
 import { memoryRedis } from '../scripts/local-redis.mjs';
 import { consentVersion } from '../src/data.js';
 
-const routes = { account, home, team, workspace };
+const routes = { account, app, home, team, workspace };
 const real = process.env.REAL_REDIS;
 
 export async function startServer(t, extra = {}) {

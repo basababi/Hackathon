@@ -1,10 +1,11 @@
 // The team's view of the households that signed in, and who may see them.
-import { displayDate, districts, todayKey } from './data.js';
+import { displayDate, districts, statusNames, todayKey } from './data.js';
 import { rows, smells, fills } from './home-events.js';
 import { householdSummary, validateHome } from './home-store.js';
 import { icon } from './icons.js';
-import { call } from './session.js';
-import { empty, esc, modal, notify, pill } from './ui.js';
+import { saveFile } from './native.js';
+import { call, currentAccount } from './session.js';
+import { empty, esc, modal, notify, pill, saveTable } from './ui.js';
 
 let latest = null, query = '', district = '', limit = 25;
 
@@ -27,6 +28,34 @@ function filtered() {
   return latest.households
     .filter(home => (!district || home.district === district) && (!text || [home.name, home.email, home.district].some(value => value?.toLocaleLowerCase('mn').includes(text))))
     .sort((a, b) => urgent(b) - urgent(a) || String(b.last).localeCompare(String(a.last)));
+}
+
+const day = value => value ? displayDate(value) : '';
+export const homesTable = homes => [
+  ['Нэр', 'И-мэйл', 'Дүүрэг', 'Хороо', 'Бүртгүүлсэн', 'Сүүлийн тест', 'Үнэр', 'Дүүрэлт', 'Тестийн тоо', 'Хэрэглээний тоо', 'Бэлдмэл', 'Дараагийн тов', 'Сүүлд соруулсан', 'Сүүлд тэмдэглэсэн'],
+  ...homes.map(home => [home.name, home.email, home.district, home.khoroo ?? '', day(home.created), home.level === 'unknown' ? '' : statusNames[home.level],
+    smells[home.smell], fills[home.fill], home.tests, home.uses, home.product, day(home.nextDue), day(home.lastEmptying), day(home.last)])
+];
+/** Hands over the households that the search shows now, as a table. */
+export async function exportHomes() {
+  const homes = latest ? filtered() : [];
+  if (!homes.length) return notify('Татах өрх алга.');
+  // Names and addresses leave the app, so the log of the team says who took them.
+  await call('team', { method: 'POST', body: { action: 'export', count: homes.length } });
+  const done = await saveTable('households-', homesTable(homes));
+  if (done) notify(`${homes.length} өрхийн хүснэгтийг ${done}.`);
+}
+
+/** Everything in the team's database as one text, collected part by part. */
+export async function teamBackup(onPart = () => {}, now = new Date()) {
+  const { next, ...file } = await call('team?backup=');
+  for (let after = next; after;) {
+    onPart(file.households.length);
+    const part = await call('team?backup=' + after);
+    file.households.push(...part.households);
+    after = part.next;
+  }
+  return { count: file.households.length, text: JSON.stringify({ format: 'hursurh.team-backup', version: 1, exportedAt: now.toISOString(), ...file }) };
 }
 
 async function openHome(id) {
@@ -85,8 +114,14 @@ const deeds = {
   records: row => `Багийн бүртгэл: ${[[row.added, 'нэмсэн'], [row.changed, 'өөрчилсөн'], [row.removed, 'устгасан']].filter(([count]) => count).map(([count, word]) => `${Number(count)} ${word}`).join(', ')}`,
   view: row => `Өрх харсан: ${esc(row.household ?? 'устгагдсан бүртгэл')}`,
   grant: row => `Админы эрх олгосон: ${esc(row.email)}`,
-  revoke: row => `Админы эрх хассан: ${esc(row.email)}`
+  revoke: row => `Админы эрх хассан: ${esc(row.email)}`,
+  export: row => `Өрхийн хүснэгт татсан: ${Number(row.count)} өрх`,
+  backup: () => 'Багийн нөөц хуулбар татсан'
 };
+const backupSection = () => latest.admins.some(({ email, owner }) => owner && email === currentAccount()?.email) ? `<div class="local-switch"><h3>Багийн нөөц хуулбар</h3>
+  <p class="sub">${latest.backup ? `Сүүлд ${displayDate(latest.backup)}-нд татсан.` : 'Хараахан татаагүй байна.'} Сервер эвдэрвэл энэ файлаас сэргээнэ. 7 хоног бүр татахыг зөвлөж байна.</p>
+  <p class="sub">Файлд бүх өрхийн нэр, и-мэйл, тэмдэглэл орно. Нууцлалтай газар хадгалж, 30 хоногоос хуучныг устгана уу.</p>
+  <button type="button" class="button outline" data-backup>${icon('download', 16)}Нөөц файл татах</button></div>` : '';
 
 /** Who the admins are, and what they did. */
 export async function openTeam() {
@@ -96,16 +131,27 @@ export async function openTeam() {
   const draw = () => {
     body.innerHTML = `<p class="sub">Админ багийн хяналтын цэг болон нэвтэрсэн өрх бүрийн тэмдэглэлийг харна.</p>
       <ul class="team-list">${latest.admins.map(({ email, owner }) => `<li><span>${esc(email)}</span>${owner ? '<small>Үндсэн админ</small>' : `<button class="button outline" data-revoke="${esc(email)}">Эрх хасах</button>`}</li>`).join('')}</ul>
-      <form class="local-switch"><h3>Админ нэмэх</h3><label>И-мэйл хаяг<input type="email" name="email" maxlength="254" required autocomplete="off"></label><p class="sub">Тэр хүн энэ хаягаараа нэвтрэхэд админы хэсэг нээгдэнэ.</p><p class="connection-error" role="alert"></p><button class="button primary">Эрх олгох</button></form>
+      <form class="local-switch"><h3>Админ нэмэх</h3><label>И-мэйл хаяг<input type="email" name="email" maxlength="254" required autocomplete="off"></label><p class="sub">Тэр хүн энэ хаягаараа нэвтрэхэд админы хэсэг нээгдэнэ.</p><p class="connection-error" role="alert"></p><button class="button primary">Эрх олгох</button></form>${backupSection()}
       <h4>Сүүлийн үйлдлүүд</h4>${latest.log.length ? `<ul class="team-list team-log">${latest.log.map(row => `<li><span>${deeds[row.act]?.(row) ?? ''}<small>${esc(row.who ?? 'Устгагдсан бүртгэл')}</small></span><time>${displayDate(row.at)}</time></li>`).join('')}</ul>` : empty('Үйлдэл хараахан алга.')}`;
   };
   const change = async (action, email) => {
     try { latest = await call('team', { method: 'POST', body: { action, email } }); draw(); }
     catch (error) { body.querySelector('.connection-error').textContent = error.message; }
   };
+  const backup = async button => {
+    try {
+      const { count, text } = await teamBackup(loaded => { button.lastChild.data = `Татаж байна… ${loaded}`; });
+      const done = await saveFile('HursUrh-' + todayKey() + '-team-backup.json', text, 'application/json;charset=utf-8');
+      if (done) notify(`${count} бүртгэлийн нөөц файлыг ${done}.`);
+      latest = await call('team');
+    } catch (error) { notify(error.message); }
+    draw();
+  };
   body.onclick = event => {
     const button = event.target.closest('[data-revoke]');
     if (button) { button.disabled = true; change('revoke', button.dataset.revoke); }
+    const copy = event.target.closest('[data-backup]');
+    if (copy) { copy.disabled = true; backup(copy); }
   };
   body.onsubmit = event => { event.preventDefault(); change('grant', event.target.elements.email.value.trim()); };
   draw();

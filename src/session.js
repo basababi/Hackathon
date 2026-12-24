@@ -1,5 +1,5 @@
 // Who is signed in on this phone, and the calls to the server that need it. No page elements here.
-import { apiUrl, hasTeamApi } from './native.js';
+import { aboutPhone, apiUrl, hasTeamApi, inApp } from './native.js';
 
 const key = 'hursurh-account-v1';
 /** The packed app has no accounts unless it was built with the server's address. */
@@ -27,12 +27,14 @@ export function onAccountChange(listener) {
 export const forgetSession = () => write(null);
 
 export async function call(path, { method = 'GET', body } = {}) {
+  // The server tells an installed app when it has become too old. A website is always the newest.
+  const { platform, version } = inApp ? await aboutPhone() : {};
   const token = read()?.token;
   let response;
   try {
     response = await fetch(apiUrl('/api/' + path), {
       method,
-      headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { ...(version ? { 'X-App': platform + '/' + version } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body && JSON.stringify(body),
       cache: 'no-store',
       redirect: 'error',

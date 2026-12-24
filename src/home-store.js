@@ -86,12 +86,15 @@ function requiredPlan(state, command) {
 
 const commandFields = {
   plan: ["product", "dose", "unit", "intervalDays", "nextDue", "stock"],
-  use: ["planId", "due"],
+  use: ["planId", "due", "date"],
   stock: ["planId", "amount", "supplier"],
   condition: ["smell", "fill"],
   test: ["status", "method", "note", "kit", "readings", "scan"],
   emptying: ["date"],
+  remove: [],
 };
+// These can be corrected afterwards: the command names the record it `replaces`. A plan is changed by a new plan.
+const correctable = ["use", "stock", "condition", "test", "emptying"];
 
 function retryMatches(event, command, now) {
   if (event.type !== command.type) return false;
@@ -133,6 +136,35 @@ function validScan(scan) {
 // The kit did not give a reading at all, unlike a value that simply has no low/high class.
 export const inconclusive = (test) => test?.status === "unread" && !test.readings && !test.scan;
 
+const lastUse = (state, event) => Boolean(state.plan) && state.plan.id === event.planId &&
+  !state.events.some((other) => other.type === "use" && other.planId === event.planId && other.due > event.due);
+
+/** The latest use on the current plan decides the next date, so only its day can still be corrected. */
+export const canCorrect = (state, event) => event.type === "use" ? lastUse(state, event)
+  : event.type === "test" ? Boolean(event.readings) : event.type !== "plan";
+
+// What an event did to the supplies. After a new plan the stock was counted again, so older events no longer matter.
+const stockChange = (plan, event) => !plan || event.planId !== plan.id ? 0
+  : event.type === "stock" ? micros(event.amount) : event.type === "use" ? -micros(event.dose) : 0;
+
+// The numbers of deleted events are kept, or a phone that was offline would bring them back.
+const forget = (state, id) => [...(state.removed ?? []), id];
+
+function withoutEvent(state, id) {
+  const event = state.events.find((item) => item.id === id);
+  if (!event) return state;
+  let { plan, stock } = state;
+  if (event.type === "plan" && plan?.id === id) {
+    plan = null;
+    stock = 0;
+  } else {
+    stock = quantityFromMicros(Math.max(0, micros(stock, true) - stockChange(plan, event)));
+    if (event.type === "use" && lastUse(state, event)) plan = { ...plan, nextDue: event.due };
+  }
+  return { ...state, revision: state.revision + 1, plan, stock,
+    events: state.events.filter((item) => item !== event), removed: forget(state, id) };
+}
+
 function serviceDayDifference(later, earlier) {
   return (
     (Date.parse(later + "T00:00:00Z") - Date.parse(earlier + "T00:00:00Z")) /
@@ -149,6 +181,9 @@ export function applyHomeCommand(state, command, now = new Date()) {
   ) {
     throw error("INPUT", "Бүртгэлийн үйлдлийг дахин сонгоно уу.");
   }
+  if (command.type === "remove") return withoutEvent(state, command.event);
+  // Done before, and deleted since. The phone that did it had not heard the answer.
+  if (state.removed?.includes(command.id)) return state;
   const previous = state.events.find((event) => event.id === command.id);
   if (previous) {
     if (retryMatches(previous, command, now)) return state;
@@ -158,11 +193,16 @@ export function applyHomeCommand(state, command, now = new Date()) {
     );
   }
   const today = todayKey(now);
+  const old = command.replaces === undefined ? null
+    : state.events.find((event) => event.id === command.replaces && event.type === command.type && correctable.includes(event.type));
+  if (old === undefined) {
+    throw error("CONFLICT", "Энэ тэмдэглэл өөр газраас өөрчлөгдсөн эсвэл устсан байна. Жагсаалтаас дахин нээнэ үү.");
+  }
   const entry = {
     id: command.id,
     type: command.type,
-    date: today,
-    recordedAt: now.toISOString(),
+    date: old?.date ?? today,
+    recordedAt: old?.recordedAt ?? now.toISOString(),
   };
   let { plan, stock } = state;
   switch (command.type) {
@@ -205,6 +245,13 @@ export function applyHomeCommand(state, command, now = new Date()) {
       break;
     }
     case "stock": {
+      if (old) {
+        Object.assign(entry, old, { id: command.id, amount: command.amount, supplier: cleanText(command.supplier, 160, false) });
+        micros(command.amount);
+        // Part of it may have been used already, and nothing can be left below zero.
+        stock = quantityFromMicros(Math.max(0, micros(stock, true) - stockChange(plan, old) + stockChange(plan, entry)));
+        break;
+      }
       requiredPlan(state, command);
       const sum = micros(stock, true) + micros(command.amount);
       stock = quantityFromMicros(sum);
@@ -218,6 +265,15 @@ export function applyHomeCommand(state, command, now = new Date()) {
       break;
     }
     case "use": {
+      if (old) {
+        if (!lastUse(state, old)) throw error("CONFLICT", "Дараагийн хэрэглээ эсвэл шинэ хуваарь бүртгэгдсэн тул энэ огноог засах боломжгүй.");
+        if (!calendarDay(command.date) || command.date > today || command.date < old.due) {
+          throw error("DATE", "Товлосон өдрөөс өнөөдрийг хүртэлх огноо оруулна уу.");
+        }
+        Object.assign(entry, old, { id: command.id, date: command.date });
+        plan = { ...plan, nextDue: nextDueDay(command.date, plan.intervalDays) };
+        break;
+      }
       requiredPlan(state, command);
       if (command.due !== plan.nextDue) {
         throw error(
@@ -301,7 +357,8 @@ export function applyHomeCommand(state, command, now = new Date()) {
       if (command.scan !== undefined && !validScan(command.scan)) {
         throw error("INPUT", "Картын уншилтын утга буруу байна. Дахин уншуулна уу.");
       }
-      Object.assign(entry, observedDate(command.date, now), {
+      Object.assign(entry, old && command.date === undefined
+        ? { date: old.date, ...(old.measuredAt ? { measuredAt: old.measuredAt } : {}) } : observedDate(command.date, now), {
         status: command.status,
         method: command.method,
         note: cleanText(command.note, 1600, false),
@@ -317,7 +374,7 @@ export function applyHomeCommand(state, command, now = new Date()) {
       }
       if (
         state.events.some(
-          (event) => event.type === "emptying" && event.date === command.date,
+          (event) => event !== old && event.type === "emptying" && event.date === command.date,
         )
       ) {
         throw error(
@@ -334,7 +391,8 @@ export function applyHomeCommand(state, command, now = new Date()) {
     revision: state.revision + 1,
     plan,
     stock,
-    events: [entry, ...state.events],
+    events: old ? state.events.map((event) => event === old ? entry : event) : [entry, ...state.events],
+    ...(old ? { removed: forget(state, old.id) } : {}),
   };
 }
 
@@ -366,6 +424,9 @@ export function applyCommands(state, items, now = new Date()) {
 /** Joins the records a phone had before signing in with those already in the account. */
 export function mergeHomes(server, local) {
   if (!hasRecords(server) || !hasRecords(local)) return hasRecords(local) ? local : server;
+  // What was deleted on one side is deleted on the other too.
+  const removed = [...new Set([...(server.removed ?? []), ...(local.removed ?? [])])];
+  [server, local] = [server, local].map((state) => removed.reduce((next, id) => withoutEvent(next, id), state));
   const ids = new Set(server.events.map((event) => event.id));
   const emptied = new Set(server.events.filter((event) => event.type === "emptying").map((event) => event.date));
   const added = local.events.filter((event) => !ids.has(event.id) && !(event.type === "emptying" && emptied.has(event.date)));
@@ -378,6 +439,7 @@ export function mergeHomes(server, local) {
     plan,
     stock,
     events: [...server.events, ...added].sort(byTime),
+    ...(removed.length ? { removed } : {}),
   };
 }
 
@@ -497,7 +559,7 @@ const validPlan = (plan) => validId(plan.id) && text(plan.product, 160) && valid
 /** Checks a household read from a file before it may replace the stored one. */
 export function validateHome(state) {
   const ids = new Set();
-  const valid = allowedFields(state, ["householdId", "revision", "plan", "stock", "events"]) &&
+  const valid = allowedFields(state, ["householdId", "revision", "plan", "stock", "events", "removed"]) &&
     /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(state.householdId) &&
     Number.isSafeInteger(state.revision) && state.revision >= 0 && validAmount(state.stock, true) &&
     (state.plan === null || (allowedFields(state.plan, ["id", "product", "dose", "unit", "intervalDays", "nextDue"]) && validPlan(state.plan))) &&
@@ -506,7 +568,7 @@ export function validateHome(state) {
           !calendarDay(event.date) || !validTimestamp(event.recordedAt)) return false;
       ids.add(event.id);
       return eventRules[event.type](event);
-    });
+    }) && (state.removed === undefined || (Array.isArray(state.removed) && state.removed.every((id) => validId(id) && !ids.has(id))));
   if (!valid) throw error("INVALID", "Нөөц файлын утга буруу эсвэл бүрэн биш байна.");
   return state;
 }

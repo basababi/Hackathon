@@ -1,5 +1,7 @@
 import { askJoin, openAccount, openSignIn } from "./account.js";
+import { contactEmail } from "./contact.js";
 import { mountHousehold } from "./home-ui.js";
+import { watchErrors } from "./errors.js";
 import { openHouseholdTest } from "./home-scan.js";
 import { openCardScan } from "./card-scan.js";
 import { openHomeBackup } from "./home-backup.js";
@@ -7,8 +9,11 @@ import { readHome, householdSummary } from "./home-store.js";
 import { connectHome, forgetHome, leaveAccount, startSync, syncHome, syncState } from "./home-sync.js";
 import { openFamilyExport } from "./field-report.js";
 import { enableOffline } from "./offline.js";
+import { openReport } from "./report.js";
+import { checkUpdate } from "./update.js";
 import { accountsReady, currentAccount, onAccountChange, refreshAccount } from "./session.js";
 
+watchErrors();
 const home = mountHousehold(document.querySelector("#household-app"),{
   onScan:openCardScan,
   onTest:openHouseholdTest,
@@ -20,6 +25,7 @@ const home = mountHousehold(document.querySelector("#household-app"),{
   }),
   onSignIn:signIn,
   onAccount:account,
+  onProblem:contactEmail ? openReport : null,
   onSaved:syncHome,
   who:()=>accountsReady ? {account:currentAccount(),sync:syncState} : null
 });
@@ -68,3 +74,4 @@ if (accountsReady) {
   }
 }
 enableOffline();
+checkUpdate();

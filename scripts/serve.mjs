@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import account from '../api/account.js';
+import app from '../api/app.js';
 import home from '../api/home.js';
 import team from '../api/team.js';
 import workspace from '../api/workspace.js';
@@ -22,7 +23,7 @@ if (memoryOnly) {
   process.env.UPSTASH_REDIS_REST_TOKEN = 'local';
   process.env.ADMIN_EMAILS ||= 'admin@example.test';
 }
-const functions = { account, home, team, workspace };
+const functions = { account, app, home, team, workspace };
 // The same security headers as on the website.
 const [{ headers: security }] = JSON.parse(await readFile(path.join(project, 'vercel.json'), 'utf8')).headers;
 

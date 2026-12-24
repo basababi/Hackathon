@@ -21,8 +21,9 @@ function phText(value) {
   return value <= 7.5 ? 'Саармаг орчим · 6.5–7.5' : 'Шүлтлэг тал руу · 7.5-аас их';
 }
 
-export function openHouseholdTest({ onSave }) {
-  const { dialog, form, save } = openDialog('Тестийн дүн оруулах', 'Хашааны хөрсний тест', 'clipboard', body,
+/** `values` is a saved test whose numbers are being corrected. */
+export function openHouseholdTest({ onSave, values }) {
+  const { dialog, form, save } = openDialog(values ? 'Тестийн дүн засах' : 'Тестийн дүн оруулах', 'Хашааны хөрсний тест', 'clipboard', body,
     `<button class="wf-btn" type="button" data-wf="cancel">Цуцлах</button>
      <button class="wf-btn" type="button" data-hs="back" hidden>Буцах</button>
      <button class="wf-btn wf-primary" type="submit" data-hs="submit">Дүн харах</button>`);
@@ -31,6 +32,10 @@ export function openHouseholdTest({ onSave }) {
   const fields = form.elements;
   const id = crypto.randomUUID();
   let record = null;
+  if (values) {
+    for (const [name, value] of Object.entries(values.readings)) fields[name].value = value;
+    fields.kit.value = values.kit;
+  }
 
   function step(reviewing) {
     part('input').hidden = dialog.querySelector('[data-wf="cancel"]').hidden = reviewing;
@@ -44,7 +49,7 @@ export function openHouseholdTest({ onSave }) {
     if (record) { save(() => onSave(record)); return; }
     const readings = { phosphate: fields.phosphate.valueAsNumber, nitrate: fields.nitrate.valueAsNumber, ph: fields.ph.valueAsNumber };
     record = {
-      id, date: new Date().toISOString(), method: 'manual', status: 'unread', kit: fields.kit.value.trim(), readings,
+      id, ...(values ? { replaces: values.id } : { date: new Date().toISOString() }), method: 'manual', status: 'unread', kit: fields.kit.value.trim(), readings,
       note: 'Иж бүрдлийн өнгөний лавлахтай тулган гараар оруулсан.',
     };
     part('readings').innerHTML = `

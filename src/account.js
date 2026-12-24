@@ -1,4 +1,5 @@
 // The windows for signing in, registering and managing an account. They use the same frame as every other window.
+import { showContact } from './contact.js';
 import { consentVersion, districts } from './data.js';
 import { askCode, currentAccount, deleteAccount, enterCode, register, saveAccount } from './session.js';
 import { esc } from './ui.js';
@@ -16,6 +17,7 @@ async function showPolicy(event) {
   const policy = new DOMParser().parseFromString(text, 'text/html').querySelector('.policy');
   if (!policy) return void open(link.href);
   policy.querySelector('h1').remove();
+  showContact(policy);
   const { dialog } = openDialog('Нууцлалын бодлого', policy.querySelector('p').textContent, 'clipboard', '<div class="wf-policy"></div>',
     '<button class="wf-btn wf-primary" type="button" data-wf="cancel">Хаах</button>');
   policy.querySelector('p').remove();

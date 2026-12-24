@@ -7,6 +7,7 @@ import { dayKey } from '/src/data.js';
 import { applyHomeCommand, emptyHome, restoreHome } from '/src/home-store.js';
 import { labFromLinear } from '/src/card-reader.js';
 import { BIOSCAN_KIT } from '/src/kits.js';
+import { aboutPhone } from '/src/native.js';
 
 const { Filesystem } = window.Capacitor.Plugins;
 const note = { path: 'tour.txt', directory: 'DATA', encoding: 'utf8' };
@@ -35,7 +36,7 @@ function measure(name) {
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 0) throw new Error(`${name} is ${wide}px wider than the screen`);
   const controls = document.querySelector('dialog[open]')
-    ? 'dialog[open] .wf-head button, dialog[open] .wf-footer button'
+    ? 'dialog[open] :is(.wf-head, .wf-footer, .hh-dialog-head, .hh-dialog-foot) button'
     : '.mast a, .mast summary, .hh-top button, .hh-nav button, .topbar button, .topbar a';
   const boxes = [...document.querySelectorAll(controls)].map(item => item.getBoundingClientRect()).filter(box => box.height);
   if (!boxes.length) throw new Error(name + ' has no buttons to measure');
@@ -104,6 +105,11 @@ const pages = {
     await picture('4-plan');
     await press('[data-page="journal"]');
     await picture('5-journal');
+    await press('.hh-event-open');
+    measure('a record');
+    await press('dialog [data-dialog-close]');
+    const { version, model } = await aboutPhone();
+    if (!version || !model) throw new Error(`the phone answered version "${version}", model "${model}"`);
     await press('[data-hh="signin"]');
     await picture('8-sign-in');
     await press('dialog [data-wf="cancel"]');

@@ -24,7 +24,7 @@ export function testText(event) {
   return `Тестийн дүн · ${levels[event.status]}`;
 }
 
-function describeEvent(event) {
+export function describeEvent(event) {
   switch (event.type) {
     case 'test': return testText(event);
     case 'condition': return `Үнэр ${smells[event.smell].toLowerCase()} · Дүүрэлт ${fills[event.fill].toLowerCase()}`;
@@ -36,8 +36,9 @@ function describeEvent(event) {
   }
 }
 
-export function rows(events) {
+/** `touch` lets the family open a record to correct or delete it. The team only reads. */
+export function rows(events, touch = false) {
   return `<ul class="hh-events">${events.map(event => `<li><span class="hh-event-icon">${icon(eventIcons[event.type] || 'clipboard',18)}</span>
     <div><strong>${eventNames[event.type] || 'Бүртгэл'}</strong><span>${describeEvent(event)}</span></div>
-    <time datetime="${esc(event.date)}">${dateOf(event.date)}</time></li>`).join('')}</ul>`;
+    <time datetime="${esc(event.date)}">${dateOf(event.date)}</time>${touch ? `<button type="button" class="hh-event-open" data-event="${esc(event.id)}" aria-label="${eventNames[event.type] || 'Бүртгэл'} · ${dateOf(event.date)} · засах, устгах">${icon('chevron',15)}</button>` : ''}</li>`).join('')}</ul>`;
 }

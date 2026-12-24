@@ -132,7 +132,11 @@ function capture(source, limit, shade = 0) {
 }
 const read = canvas => readCard(canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height), BIOSCAN_KIT);
 
-export function openCardScan({ onSave }) {
+/**
+ * `onSave(record, { canvas, reading, method })` gets the photo as well, which only the trial keeps. With `trial`
+ * a card that could not be read can be saved too.
+ */
+export function openCardScan({ onSave, trial = false }) {
   const body = `<p class="bioscan-instruction">Урвалд орсон тестийн цаасаа BioScan картын нүхэнд тавиад картыг бүтнээр нь зурагт багтаана. Унших хугацааг тестийн заавраас харна.</p>
     <a class="bioscan-print" data-scan="print" href="/assets/bioscan-card.pdf" target="_blank" rel="noopener">BioScan картаа нээж хэвлэх ↗</a>
     <div class="bioscan-actions">
@@ -155,7 +159,8 @@ export function openCardScan({ onSave }) {
   const part = name => form.querySelector(`[data-scan="${name}"]`);
   const video = part('video'), output = part('output');
   const id = crypto.randomUUID();
-  let stream = null, timer = 0, frames = [], misses = 0, record = null, attempt = 0;
+  let stream = null, timer = 0, frames = [], misses = 0, record = null, shot = null, attempt = 0;
+  part('sample').hidden = trial;
 
   function stop() {
     attempt++;
@@ -171,7 +176,7 @@ export function openCardScan({ onSave }) {
   function reset() {
     stop();
     showError('');
-    record = null;
+    record = shot = null;
     output.hidden = part('preview').hidden = part('save').hidden = true;
   }
   async function show(canvas, reading, { method, sample = false }) {
@@ -179,6 +184,8 @@ export function openCardScan({ onSave }) {
     // The result scrolls into view only after the picture above it has its final height.
     await part('image').decode().catch(() => {});
     part('preview').hidden = output.hidden = false;
+    if (!sample) shot = { canvas, reading, method };
+    part('save').hidden = !trial || sample;
     if (!reading.ok) {
       output.innerHTML = `<div class="bioscan-unread"><strong>Карт уншигдсангүй</strong><p>${reading.message}</p></div>`;
       return;
@@ -288,7 +295,7 @@ export function openCardScan({ onSave }) {
   part('sample').onclick = () => readImage('/assets/bioscan-card-sample.svg', { sample: true });
   form.onsubmit = event => {
     event.preventDefault();
-    if (record) save(() => onSave(record));
+    if (record || (trial && shot)) save(() => onSave(record, shot));
   };
 
   const listeners = new AbortController();

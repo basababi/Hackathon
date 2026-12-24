@@ -1,5 +1,5 @@
-import { readHome, changeHome, householdSummary, inconclusive, subscribeHome } from './home-store.js';
-import { amounts, dateOf, eventNames, fills, levels, quantity, rows, smells, testText } from './home-events.js';
+import { applyHomeCommand, canCorrect, readHome, changeHome, householdSummary, inconclusive, subscribeHome } from './home-store.js';
+import { amounts, dateOf, describeEvent, eventNames, fills, levels, quantity, rows, smells, testText } from './home-events.js';
 import { todayKey, longDate } from './data.js';
 import { downloadCalendar } from './calendar.js';
 import { inApp } from './native.js';
@@ -122,7 +122,7 @@ function suppliesView(state, summary) {
 
 function recentActivity(state) {
   if (!state.events.length) return '';
-  return `<section class="hh-card hh-recent"><div class="hh-card-top"><h2>Сүүлийн тэмдэглэл</h2><button class="hh-text-button" type="button" data-page="journal">Бүгдийг харах</button></div>${rows(state.events.slice(0,3))}</section>`;
+  return `<section class="hh-card hh-recent"><div class="hh-card-top"><h2>Сүүлийн тэмдэглэл</h2><button class="hh-text-button" type="button" data-page="journal">Бүгдийг харах</button></div>${rows(state.events.slice(0,3), true)}</section>`;
 }
 
 const syncTexts = {
@@ -156,7 +156,7 @@ function journalView(state, summary, filter, limit, hasReport, who) {
     ${intervals.length ? `<p>Сүүлийн хоёр соруулалтын зай <strong>${intervals[0]} хоног</strong>.</p>` : ''}</div>
     ${button('emptying','Огноо бүртгэх','calendar','plain')}</section>
     <section class="hh-card hh-log"><div class="hh-card-top"><h2>Өрхийн түүх</h2><label class="hh-log-filter"><span class="hh-visually-hidden">Тэмдэглэлийн төрөл</span><select data-hh-filter><option value="all">Бүгд</option>${Object.entries(eventNames).map(([key,label])=>`<option value="${key}" ${key===filter?'selected':''}>${label}</option>`).join('')}</select></label></div>
-    ${events.length ? rows(events.slice(0,limit)) : '<p class="hh-empty">Одоогоор энэ хэсэгт тэмдэглэл алга.</p>'}
+    ${events.length ? '<p>Тэмдэглэл дээр дарж засах, устгах боломжтой.</p>' + rows(events.slice(0,limit), true) : '<p class="hh-empty">Одоогоор энэ хэсэгт тэмдэглэл алга.</p>'}
     ${events.length>limit ? button('more','Цааш харах','down','plain'):''}</section>
     ${who ? accountCard(who) : ''}
     <div class="hh-report-action">${button('backup','Нөөц хуулбар','download','plain')}${hasReport ? button('report','Багт өгөх тайлан','clipboard','plain') : ''}</div>`;
@@ -164,6 +164,21 @@ function journalView(state, summary, filter, limit, hasReport, who) {
 
 function choiceField(name, title, choices, selected) {
   return `<fieldset class="hh-choices"><legend>${title}</legend><div>${Object.entries(choices).map(([value,label])=>`<label><input type="radio" name="${name}" value="${value}" ${selected===value?'checked':''} required><span>${label}</span></label>`).join('')}</div></fieldset>`;
+}
+
+const stockFields = (unit, amount, supplier) => field(`Нэмэх хэмжээ (${esc(unit)})`,`<input type="number" min="0.001" step="any" name="amount" inputmode="decimal" value="${amount}" required>`)+
+  field('Авсан газар, утас (заавал биш)',`<input name="supplier" maxlength="120" value="${esc(supplier)}">`);
+const conditionFields = seen => choiceField('smell','Үнэр хэр байна вэ?',smells,seen?.smell)+choiceField('fill','Дүүрэлт хэр байна вэ?',fills,seen?.fill);
+const dateField = (label, value, min, max) => field(label,`<input type="date" name="date" ${min ? `min="${min}" ` : ''}max="${max}" value="${value}" required>`);
+
+/** What deleting a record does to the supplies and the next date. */
+function removalText(state, event) {
+  const next = applyHomeCommand(state, { type:'remove', id:'preview', event:event.id });
+  const { plan } = state;
+  if (plan && !next.plan) return 'Хэрэглэх тов, нөөцийн тоо хамт арилна. Бэлдмэл хэрэглэсэн тэмдэглэлүүд үлдэнэ.';
+  return ['Энэ тэмдэглэлийг устгана.',
+    next.stock !== state.stock && `Нөөц ${quantity(next.stock, plan.unit)} болно.`,
+    next.plan?.nextDue !== plan?.nextDue && `Дараагийн тов ${dateOf(next.plan.nextDue)} болно.`].filter(Boolean).join(' ');
 }
 
 function planForm(state, summary) {
@@ -178,8 +193,8 @@ function planForm(state, summary) {
 }
 
 /** `who()` gives the account and how far its records have travelled, or null in an app built without a server. */
-export function mountHousehold(root, {onScan, onTest, onBackup, onExit, onReport, onSignIn, onAccount, onSaved, who = () => null}) {
-  let page = 'house', state, filter = 'all', limit = 20, saving = false, feedback = '';
+export function mountHousehold(root, {onScan, onTest, onBackup, onExit, onReport, onSignIn, onAccount, onSaved, onProblem, who = () => null}) {
+  let page = 'house', state, filter = 'all', limit = 20, saving = false, feedback = '', undo = null;
   let stamp = '';
   const host = document.createElement('div');
   host.className = 'hh';
@@ -198,8 +213,8 @@ export function mountHousehold(root, {onScan, onTest, onBackup, onExit, onReport
       <div class="hh-wrap"><div class="hh-heading"><h1 tabindex="-1">${title}</h1><span>${icon('calendar',16)}${esc(longDate())}</span></div>
       ${!navigator.onLine?'<p class="hh-offline">Офлайн горим · Тэмдэглэл энэ төхөөрөмжид хадгалагдана.</p>':''}
       <div class="hh-main">${page === 'house' ? homeView(state,summary) : page === 'supplies' ? suppliesView(state,summary) : journalView(state,summary,filter,limit,Boolean(onReport) && !who()?.account,who())}</div>
-      <footer class="hh-footer">${icon('panel',15)} <span>${who()?.account ? 'Өрхийн тэмдэглэл энэ утас болон таны бүртгэлд хадгалагдана.' : 'Өрхийн тэмдэглэл энэ төхөөрөмжид хадгалагдана.'} <a href="/privacy.html">Нууцлалын бодлого</a></span></footer></div>
-      <div class="hh-notice" role="status" aria-live="polite" ${feedback?'':'hidden'}>${esc(feedback)}</div>`;
+      <footer class="hh-footer">${icon('panel',15)} <span>${who()?.account ? 'Өрхийн тэмдэглэл энэ утас болон таны бүртгэлд хадгалагдана.' : 'Өрхийн тэмдэглэл энэ төхөөрөмжид хадгалагдана.'} <a href="/privacy.html">Нууцлалын бодлого</a>${onProblem ? '<button type="button" data-hh="problem">Асуудал мэдээлэх</button>' : ''}</span></footer></div>
+      <div class="hh-notice" role="status" aria-live="polite" ${feedback?'':'hidden'}>${noticeText()}</div>`;
     if(focus) host.querySelector('h1').focus({preventScroll:true});
   }
 
@@ -214,19 +229,90 @@ export function mountHousehold(root, {onScan, onTest, onBackup, onExit, onReport
     }
   }
   let noticeTimer;
-  function tell(message) {
-    feedback=message;
+  const noticeText = () => `<span>${esc(feedback)}</span>${undo ? '<button type="button" data-hh="undo">Буцаах</button>' : ''}`;
+  /** `record` is the number of a record that was just added and can be taken back from the message. */
+  function tell(message, record = null) {
+    feedback=message;undo=record;
     const status=host.querySelector('.hh-notice');
-    if (status) { status.textContent=message; status.hidden=!message; }
+    if (status) { status.innerHTML=noticeText(); status.hidden=!message; }
     clearTimeout(noticeTimer);
-    noticeTimer=setTimeout(()=>{feedback='';const n=host.querySelector('.hh-notice');if(n)n.hidden=true;},5500);
+    noticeTimer=setTimeout(()=>{feedback='';undo=null;const n=host.querySelector('.hh-notice');if(n)n.hidden=true;},record ? 10000 : 5500);
   }
   async function save(command, message) {
     const next=await changeHome(command);
     if (!state || next.revision >= state.revision) state=next;
     render();
-    tell(message);
+    // Taking back a plan would leave no plan at all, so that one is only corrected.
+    tell(message, command.replaces || ['plan','remove'].includes(command.type) ? null : command.id);
     onSaved?.();
+  }
+  /** One window with a form. `onSubmit(fields)` saves, and the window closes when that worked. */
+  function openForm({heading, content, submit='Хадгалах', extra='', onSubmit}) {
+    const from=document.activeElement?.closest?.('[data-hh],[data-event]')?.dataset;
+    const dialog=document.createElement('dialog');
+    dialog.className='hh-dialog';
+    dialog.setAttribute('aria-labelledby','hh-dialog-heading');
+    dialog.innerHTML=`<form><div class="hh-dialog-head"><h2 id="hh-dialog-heading">${heading}</h2><button type="button" aria-label="Хаах" data-dialog-close>${icon('close',20)}</button></div>
+      <div class="hh-dialog-body">${content}<p class="hh-form-error" role="alert" hidden></p></div>
+      <div class="hh-dialog-foot">${extra || '<button type="button" class="hh-button hh-plain" data-dialog-close>Болих</button>'}<button type="submit" class="hh-button hh-primary">${submit}</button></div></form>`;
+    document.body.append(dialog);
+    const form=dialog.querySelector('form'), err=dialog.querySelector('.hh-form-error');
+    let locked=false;
+    dialog.querySelectorAll('[data-dialog-close]').forEach(b=>b.onclick=()=>{if(!locked)dialog.close();});
+    dialog.addEventListener('cancel',e=>{if(locked)e.preventDefault();});
+    dialog.addEventListener('close',()=>{
+      dialog.remove();
+      const name=from?.hh ? 'hh' : 'event';
+      if(from) host.querySelector(`[data-${name}="${CSS.escape(from[name])}"]`)?.focus({preventScroll:true});
+    },{once:true});
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if (locked) return;
+      locked=true;form.inert=true;err.hidden=true;
+      try {await onSubmit(form.elements);dialog.close();}
+      catch(error){err.hidden=false;err.textContent=error.message;}
+      finally{locked=false;form.inert=false;}
+    };
+    dialog.showModal();
+    return {dialog, fields:form.elements};
+  }
+  function confirmRemoval(event) {
+    const {dialog}=openForm({heading:'Тэмдэглэл устгах', submit:'Устгах',
+      content:`<p class="hh-form-hint"><strong>${eventNames[event.type]}</strong> · ${dateOf(event.date)}<br>${describeEvent(event)}</p><p>${removalText(state,event)}</p>`,
+      onSubmit:()=>save({type:'remove',id:crypto.randomUUID(),event:event.id},'Тэмдэглэлийг устгалаа.')});
+    dialog.querySelector('[type="submit"]').classList.replace('hh-primary','hh-delete');
+  }
+  /** Shows one record of the history, with what can still be corrected in it. */
+  function openRecord(id) {
+    const event=state.events.find(item=>item.id===id);
+    if(!event)return;
+    const {type}=event, current=type==='plan' && state.plan?.id===id;
+    const fixable=canCorrect(state,event), today=todayKey();
+    const inputs=!fixable || type==='test' ? '' : {
+      condition:()=>conditionFields(event),
+      stock:()=>stockFields(event.unit,event.amount,event.supplier),
+      emptying:()=>dateField('Соруулсан огноо',event.date,'',today),
+      use:()=>dateField('Хэрэглэсэн огноо',event.date,event.due,today),
+    }[type]();
+    const note=type==='use' && !fixable ? 'Түүнээс хойш өөр хэрэглээ эсвэл шинэ хуваарь бүртгэсэн тул огноог нь засахгүй. Буруу бол устгаж болно.'
+      : type==='test' && !fixable ? 'Картын уншилтыг засах боломжгүй. Буруу бол устгаад дахин уншуулна уу.' : '';
+    let next=null; // What opens once this window has closed.
+    const {dialog}=openForm({heading:eventNames[type],
+      submit:inputs ? 'Хадгалах' : current ? 'Хуваарь засах' : fixable ? 'Дүнг засах' : 'Хаах',
+      extra:'<button type="button" class="hh-button hh-danger" data-remove>Устгах</button>',
+      content:`<p class="hh-form-hint">${describeEvent(event)}${type==='emptying' ? '' : ' · '+dateOf(event.date)}</p>${note ? `<p>${note}</p>` : ''}${inputs}`,
+      onSubmit:async fields=>{
+        if(!inputs){
+          if(current) next=()=>formDialog('plan');
+          else if(fixable) next=()=>onTest({values:event,onSave:entry=>save({type:'test',...entry},'Засварыг хадгаллаа.')});
+          return;
+        }
+        const values={condition:()=>({smell:fields.smell.value,fill:fields.fill.value}),
+          stock:()=>({amount:fields.amount.valueAsNumber,supplier:fields.supplier.value.trim()})}[type]?.() ?? {date:fields.date.value};
+        await save({type,id:crypto.randomUUID(),replaces:id,...values},'Засварыг хадгаллаа.');
+      }});
+    dialog.querySelector('[data-remove]').onclick=()=>{next=()=>confirmRemoval(event);dialog.close();};
+    dialog.addEventListener('close',()=>next?.(),{once:true});
   }
   function formDialog(action) {
     const current = state;
@@ -236,59 +322,36 @@ export function mountHousehold(root, {onScan, onTest, onBackup, onExit, onReport
     let heading, content;
     if (action === 'condition') {
       heading='Өнөөдрийн ажиглалт';
-      content=choiceField('smell','Үнэр хэр байна вэ?',smells,previous?.smell)+choiceField('fill','Дүүрэлт хэр байна вэ?',fills,previous?.fill);
+      content=conditionFields(previous);
     } else if (action === 'plan') {
       heading='Хэрэглэх хуваарь';content=planForm(current,sum);
     } else if (action === 'stock' && plan) {
       heading='Нөөц нэмэх';
       const supplier=current.events.find(e=>e.type==='stock'&&e.product===plan.product&&e.supplier)?.supplier || '';
       content=`<p class="hh-form-hint">${esc(plan.product)} · Одоо ${quantity(current.stock,plan.unit)} байна.</p>`+
-        field(`Нэмэх хэмжээ (${esc(plan.unit)})`,'<input type="number" min="0.001" step="any" name="amount" inputmode="decimal" required>')+
-        field('Авсан газар, утас (заавал биш)',`<input name="supplier" maxlength="120" value="${esc(supplier)}">`);
+        stockFields(plan.unit,'',supplier);
     } else if (action === 'emptying') {
       heading='Соруулсан өдрөө бүртгэх';
-      content=field('Соруулсан огноо',`<input type="date" name="date" max="${sum.today}" value="${sum.today}" required>`);
+      content=dateField('Соруулсан огноо',sum.today,'',sum.today);
     } else return;
     const id=crypto.randomUUID();
-    const trigger=document.activeElement?.dataset.hh;
-    const dialog=document.createElement('dialog');
-    dialog.className='hh-dialog';
-    dialog.setAttribute('aria-labelledby','hh-dialog-heading');
-    dialog.innerHTML=`<form><div class="hh-dialog-head"><h2 id="hh-dialog-heading">${heading}</h2><button type="button" aria-label="Хаах" data-dialog-close>${icon('close',20)}</button></div>
-      <div class="hh-dialog-body">${content}<p class="hh-form-error" role="alert" hidden></p></div>
-      <div class="hh-dialog-foot"><button type="button" class="hh-button hh-plain" data-dialog-close>Болих</button><button type="submit" class="hh-button hh-primary">Хадгалах</button></div></form>`;
-    document.body.append(dialog);
-    const form=dialog.querySelector('form'), fields=form.elements, err=dialog.querySelector('.hh-form-error');
-    let locked=false;
-    dialog.querySelectorAll('[data-dialog-close]').forEach(b=>b.onclick=()=>{if(!locked)dialog.close();});
-    dialog.addEventListener('cancel',e=>{if(locked)e.preventDefault();});
-    dialog.addEventListener('close',()=>{
-      dialog.remove();
-      if(trigger) host.querySelector(`[data-hh="${trigger}"]`)?.focus({preventScroll:true});
-    },{once:true});
+    const {fields}=openForm({heading, content, async onSubmit(fields) {
+      const cmd={type:action,id};
+      if(action==='plan')Object.assign(cmd,{product:fields.product.value.trim(),dose:fields.dose.valueAsNumber,unit:fields.unit.value,intervalDays:fields.intervalDays.valueAsNumber,nextDue:fields.nextDue.value,stock:fields.stock.valueAsNumber,expectedRevision:current.revision});
+      if(action==='stock')Object.assign(cmd,{planId:plan.id,amount:fields.amount.valueAsNumber,supplier:fields.supplier.value.trim()});
+      if(action==='emptying')cmd.date=fields.date.value;
+      if(action==='condition')Object.assign(cmd,{smell:fields.smell.value,fill:fields.fill.value});
+      await save(cmd,({condition:'Өнөөдрийн ажиглалтыг хадгаллаа.',plan:'Хэрэглэх хуваарийг хадгаллаа.',stock:'Нөөц нэмэгдлээ.',emptying:'Соруулсан өдрийг хадгаллаа.'})[action]);
+    }});
     if(action === 'plan' && plan) {
       const resetQuantity=()=>{if(fields.unit.value !== plan.unit || fields.product.value.trim() !== plan.product) fields.stock.value='';};
       fields.unit.addEventListener('change',resetQuantity);
       fields.product.addEventListener('change',resetQuantity);
     }
-    form.onsubmit=async e=>{
-      e.preventDefault();
-      if (locked) return;
-      let cmd={type:action,id};
-      if(action==='plan')Object.assign(cmd,{product:fields.product.value.trim(),dose:fields.dose.valueAsNumber,unit:fields.unit.value,intervalDays:fields.intervalDays.valueAsNumber,nextDue:fields.nextDue.value,stock:fields.stock.valueAsNumber,expectedRevision:current.revision});
-      if(action==='stock')Object.assign(cmd,{planId:plan.id,amount:fields.amount.valueAsNumber,supplier:fields.supplier.value.trim()});
-      if(action==='emptying')cmd.date=fields.date.value;
-      if(action==='condition')Object.assign(cmd,{smell:fields.smell.value,fill:fields.fill.value});
-      locked=true;form.inert=true;err.hidden=true;
-      try {await save(cmd,({condition:'Өнөөдрийн ажиглалтыг хадгаллаа.',plan:'Хэрэглэх хуваарийг хадгаллаа.',stock:'Нөөц нэмэгдлээ.',emptying:'Соруулсан өдрийг хадгаллаа.'})[action]);dialog.close();}
-      catch(error){err.hidden=false;err.textContent=error.message;}
-      finally{locked=false;form.inert=false;}
-    };
-    dialog.showModal();
   }
 
   async function onClick(event) {
-    const control=event.target.closest('[data-hh],[data-page]');
+    const control=event.target.closest('[data-hh],[data-page],[data-event]');
     if(!control || !host.contains(control))return;
     const action=control.dataset.hh;
     if(action==='exit'){onExit();return;}
@@ -296,11 +359,17 @@ export function mountHousehold(root, {onScan, onTest, onBackup, onExit, onReport
     if(!state)return;
     if(action==='signin'){onSignIn();return;}
     if(action==='account'){onAccount();return;}
+    if(action==='problem'){onProblem();return;}
     if(control.dataset.page){
-      page=control.dataset.page;filter='all';limit=20;feedback='';render(true);window.scrollTo({top:0,behavior:'instant'});return;
+      page=control.dataset.page;filter='all';limit=20;feedback='';undo=null;render(true);window.scrollTo({top:0,behavior:'instant'});return;
     }
+    if(control.dataset.event){openRecord(control.dataset.event);return;}
     try {
-      if(action==='report') { await onReport?.(); }
+      if(action==='undo') {
+        const record=undo;
+        if(record) {undo=null;await save({type:'remove',id:crypto.randomUUID(),event:record},'Тэмдэглэлийг буцаалаа.');}
+      }
+      else if(action==='report') { await onReport?.(); }
       else if(['scan','manual','backup'].includes(action)) {
         const onSave=entry=>save({type:'test',...entry},'Тестийн дүнг хадгаллаа.');
         if(action==='backup') onBackup({onRestored:next=>{state=next;render();tell('Нөөцөөс сэргээлээ.');onSaved?.();}});

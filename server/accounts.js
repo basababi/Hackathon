@@ -22,7 +22,8 @@ export const keys = {
   people: 'khurs:people', // id -> name, e-mail, district
   homes: 'khurs:homes', // id -> short summary of the household
   admins: 'khurs:admins', // e-mail addresses that were given the admin right
-  log: 'khurs:log'
+  log: 'khurs:log',
+  backup: 'khurs:backup' // when an owner last took a copy of everything
 };
 
 export function cleanEmail(value) {
@@ -39,7 +40,7 @@ function profile(body) {
       (khoroo !== null && !(Number.isInteger(khoroo) && khoroo >= 1 && khoroo <= 50))) throw invalid();
   return { name: name.trim(), district, khoroo };
 }
-const person = ({ email, name, district, khoroo, created }) => JSON.stringify({ email, name, district, khoroo, created });
+export const person = ({ email, name, district, khoroo, created }) => JSON.stringify({ email, name, district, khoroo, created });
 
 /** The addresses in ADMIN_EMAILS always have the admin right. They give it to others from the app. */
 export const owners = () => (process.env.ADMIN_EMAILS || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
@@ -134,6 +135,12 @@ export async function signedIn(request) {
 export async function signedInAdmin(request) {
   const { account } = await signedIn(request);
   if (!await isAdmin(account.email)) throw fault(403, 'ROLE', 'Энэ хэсэгт зөвхөн багийн админ нэвтэрнэ.');
+  return account;
+}
+
+export async function signedInOwner(request) {
+  const account = await signedInAdmin(request);
+  if (!owners().includes(account.email)) throw fault(403, 'ROLE', 'Нөөц хуулбарыг зөвхөн үндсэн админ татна.');
   return account;
 }
 

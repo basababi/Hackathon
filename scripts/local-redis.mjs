@@ -46,6 +46,8 @@ export function memoryRedis(now = Date.now) {
       return hash.size - before;
     },
     HGET: (key, field) => get(key)?.value.get(text(field)) ?? null,
+    HKEYS: key => [...get(key)?.value.keys() ?? []],
+    HSTRLEN: (key, field) => Buffer.byteLength(commands.HGET(key, field) ?? ''),
     HMGET: (key, ...fields) => fields.map(field => commands.HGET(key, field)),
     HGETALL: key => [...get(key)?.value ?? []].flat(),
     HDEL: (key, ...fields) => { const count = fields.filter(field => get(key)?.value.delete(text(field))).length; tidy(key); return count; },

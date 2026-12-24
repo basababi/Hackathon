@@ -25,6 +25,7 @@
 • Хөрсний тестийн дүнгээ гараар оруулна
 • BioScan картыг камераар уншуулж, тестийн цаасны өнгө картын аль шатлалд таарахыг харна
 • Соруулсан өдрөө бүртгэж, хоорондын хугацааг харна
+• Буруу тэмдэглэлээ засах эсвэл устгана
 • Бүх тэмдэглэлээ нэг файлд нөөцөлж, шинэ утсанд сэргээнэ
 
 ХҮСВЭЛ И-МЭЙЛЭЭР НЭВТЭРНЭ
@@ -70,6 +71,7 @@ FOR HOUSEHOLDS
 • Enter soil test results by hand
 • Scan a printed BioScan card to see which printed colour step your test paper matches
 • Record emptying dates and the time between them
+• Correct or delete a note you got wrong
 • Back up everything to one file and restore it on a new phone
 
 SIGN IN BY E-MAIL IF YOU WANT TO

@@ -50,14 +50,20 @@ export function dueLabel(value) {
   if (n < 0) return Math.abs(n) + " хоног хэтэрсэн";
   return n + " хоногийн дараа";
 }
-export function exportCsv(rows, sites) {
+/** The text of a table that opens in Excel. The first row names the columns. */
+export function csvText(table) {
   const safe = (cell) => {
     let v = String(cell ?? "");
     if (typeof cell === "string" && /^(?:\s*[=+@-]|[\t\r\n])/.test(v))
       v = "'" + v;
     return '"' + v.replaceAll('"', '""') + '"';
   };
-  const table = [
+  return "\uFEFF" + table.map((row) => row.map(safe).join(",")).join("\r\n");
+}
+export const saveTable = (name, table) =>
+  saveFile(`HursUrh-${name}${todayKey()}.csv`, csvText(table), "text/csv;charset=utf-8");
+export function exportCsv(rows, sites) {
+  return saveTable("", [
     [
       "Бүртгэл",
       "Огноо",
@@ -87,10 +93,5 @@ export function exportCsv(rows, sites) {
         r.note,
       ];
     }),
-  ];
-  return saveFile(
-    "HursUrh-" + todayKey() + ".csv",
-    "\uFEFF" + table.map((row) => row.map(safe).join(",")).join("\r\n"),
-    "text/csv;charset=utf-8",
-  );
+  ]);
 }

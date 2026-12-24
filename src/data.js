@@ -1,5 +1,5 @@
 // Raise this when the privacy policy changes in a way that people must agree to again.
-export const consentVersion = "2026-12-23";
+export const consentVersion = "2026-12-24";
 export const districts = ["Багануур", "Багахангай", "Баянгол", "Баянзүрх", "Налайх", "Сонгинохайрхан", "Сүхбаатар", "Хан-Уул", "Чингэлтэй"];
 export const statusNames = {
   low: "Бага",

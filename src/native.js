@@ -11,6 +11,18 @@ export const apiUrl = path => apiBase + path;
 // Capacitor serves files by their full name and has no /admin or /household route.
 export const pageUrl = name => `/${name}${inApp ? '.html' : ''}`;
 
+let about;
+/** What the letter about a problem and a trial reading say about the phone. A browser does not tell its model. */
+export const aboutPhone = () => about ??= (async () => {
+  if (!inApp) return { platform: 'web', version: '', model: '', system: navigator.userAgent };
+  const [app, device] = await Promise.all(['App', 'Device'].map(name => plugin(name).getInfo().catch(() => ({}))));
+  return {
+    platform: bridge.getPlatform(), version: app.version ?? '',
+    model: [device.manufacturer, device.model].filter(Boolean).join(' '),
+    system: [device.operatingSystem, device.osVersion, device.webViewVersion && 'web view ' + device.webViewVersion].filter(Boolean).join(' ')
+  };
+})();
+
 const base64 = blob => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(',') + 1));
@@ -21,10 +33,17 @@ const base64 = blob => new Promise((resolve, reject) => {
 const cancelled = error => error?.code === 'CANCELED' || /cancel/i.test(error?.message);
 const failed = message => Object.assign(new Error(message), { code: 'FILE' });
 
+// A multiple of three, so that the parts of a file join without base64 padding between them.
+const partSize = 3 * 512 * 1024;
+
 async function hand(name, blob, type, save) {
   try {
     // Without an encoding the plugin decodes base64, which keeps every byte of the file.
-    const { uri } = await plugin('Filesystem').writeFile({ path: name, directory: 'CACHE', data: await base64(blob) });
+    const { uri } = await plugin('Filesystem').writeFile({ path: name, directory: 'CACHE', data: await base64(blob.slice(0, partSize)) });
+    // A whole file with photos would not fit into one message to the phone.
+    for (let from = partSize; from < blob.size; from += partSize) {
+      await plugin('Filesystem').appendFile({ path: name, directory: 'CACHE', data: await base64(blob.slice(from, from + partSize)) });
+    }
     if (save && bridge.getPlatform() === 'android') {
       try {
         await plugin('SaveFile').save({ name, type: type.split(';')[0] });
@@ -62,6 +81,20 @@ export async function saveFile(name, content, type) {
 export async function shareFile(name, content, type) {
   const blob = new Blob([content], { type });
   return inApp ? hand(name, blob, type, false) : download(name, blob);
+}
+/** For words to pass on: a phone opens the share sheet, a browser copies them. Resolves like the two above. */
+export async function shareText(title, text) {
+  try {
+    if (inApp) {
+      await plugin('Share').share({ title, text, dialogTitle: title });
+      return 'хуваалцлаа';
+    }
+    await navigator.clipboard.writeText(text);
+    return 'хууллаа';
+  } catch (error) {
+    if (inApp && cancelled(error)) return '';
+    throw failed('Бичвэрийг дамжуулж чадсангүй. Гараар сонгож хуулна уу.');
+  }
 }
 export async function shareAsset(path, name) {
   const blob = await (await fetch(path)).blob();

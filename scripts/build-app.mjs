@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contactEmail } from '../src/contact.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'dist-app');
@@ -63,4 +64,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const api = teamApi(process.env.APP_API_URL);
   await buildApp(api);
   console.log(`dist-app/ is ready. ${api ? 'Accounts: ' + api : 'APP_API_URL is not set, so this app has no accounts and no team records.'}`);
+  if (!contactEmail) console.warn('src/contact.js has no address yet, so «Асуудал мэдээлэх» stays hidden. A store build needs one.');
 }

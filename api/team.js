@@ -1,5 +1,6 @@
-// For the team's admins: every household, who else is an admin, and what the admins did.
-import { cleanEmail, keys, note, owners, signedInAdmin } from '../server/accounts.js';
+// For the team's admins: every household, who else is an admin, what the admins did, and a copy of it all.
+import { cleanEmail, keys, note, owners, signedInAdmin, signedInOwner } from '../server/accounts.js';
+import { backupPart } from '../server/backup.js';
 import { endpoint, fault, invalid, readJson, reply } from '../server/http.js';
 import { batch, redis } from '../server/redis.js';
 
@@ -11,8 +12,8 @@ function pairs(list) {
 }
 
 async function overview() {
-  const [people, homes, admins, log] = await batch([
-    ['HGETALL', keys.people], ['HGETALL', keys.homes], ['SMEMBERS', keys.admins], ['LRANGE', keys.log, 0, 99]]);
+  const [people, homes, admins, log, backup] = await batch([
+    ['HGETALL', keys.people], ['HGETALL', keys.homes], ['SMEMBERS', keys.admins], ['LRANGE', keys.log, 0, 99], ['GET', keys.backup]]);
   const persons = pairs(people), briefs = pairs(homes);
   const emailOf = id => persons.get(id)?.email ?? null;
   return {
@@ -21,14 +22,23 @@ async function overview() {
     log: log.map(row => {
       const { by, household, ...entry } = JSON.parse(row);
       return { ...entry, who: emailOf(by), ...(household ? { household: emailOf(household) } : {}) };
-    })
+    }),
+    backup
   };
 }
 
 export default endpoint({
   async GET(request) {
+    const search = new URL(request.url).searchParams, after = search.get('backup');
+    if (after !== null) {
+      const owner = await signedInOwner(request);
+      if (after && !/^[\da-f-]{36}$/.test(after)) throw invalid();
+      const part = await backupPart(after);
+      if (!part.next) await Promise.all([note(owner, { act: 'backup' }), redis('SET', keys.backup, new Date().toISOString())]);
+      return reply(part);
+    }
     const admin = await signedInAdmin(request);
-    const id = new URL(request.url).searchParams.get('household');
+    const id = search.get('household');
     if (id === null) return reply(await overview());
     if (!/^[\da-f-]{36}$/.test(id)) throw invalid();
     const [person, state] = await batch([['HGET', keys.people, id], ['HGET', keys.home(id), 'state']]);
@@ -39,7 +49,13 @@ export default endpoint({
 
   async POST(request) {
     const admin = await signedInAdmin(request);
-    const { action, email: input } = await readJson(request);
+    const { action, email: input, count } = await readJson(request);
+    // The app writes down that a table of the households is about to leave it.
+    if (action === 'export') {
+      if (!Number.isSafeInteger(count) || count < 1) throw invalid();
+      await note(admin, { act: 'export', count });
+      return reply({ done: true });
+    }
     const email = cleanEmail(input);
     if (action === 'grant') await redis('SADD', keys.admins, email);
     else if (action === 'revoke') {

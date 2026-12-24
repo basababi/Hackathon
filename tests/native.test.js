@@ -19,10 +19,12 @@ globalThis.FileReader = class {
 globalThis.Capacitor = {
   isNativePlatform: () => true, getPlatform: () => 'android',
   Plugins: {
-    App: { addListener: (name, run) => { listeners[name] = run; }, minimizeApp: () => calls.push('minimize') },
+    App: { getInfo: async () => ({ version: '1.4', build: '9' }), addListener: (name, run) => { listeners[name] = run; }, minimizeApp: () => calls.push('minimize') },
+    Device: { getInfo: async () => ({ manufacturer: 'samsung', model: 'SM-A155F', operatingSystem: 'android', osVersion: '15', webViewVersion: '131' }) },
     SystemBars: { setStyle() {} },
     Filesystem: {
       async writeFile({ path, directory, data, encoding }) { files.set(directory + '/' + path, encoding ? data : Buffer.from(data, 'base64').toString()); return { uri: 'file:///' + path }; },
+      async appendFile({ path, directory, data }) { files.set(directory + '/' + path, files.get(directory + '/' + path) + Buffer.from(data, 'base64').toString('latin1')); calls.push('part'); },
       async readFile({ path, directory }) { if (!files.has(directory + '/' + path)) throw new Error('missing'); return { data: files.get(directory + '/' + path) }; },
     },
     SaveFile: { async save({ name, type }) { if (saveError) throw Object.assign(new Error(saveError), { code: saveError }); calls.push(`save ${name} ${type}`); } },
@@ -99,6 +101,21 @@ test('files leave the app unchanged and cancelling is not an error', async () =>
   shareError = 'No space left';
   await assert.rejects(native.shareFile('a.json', '{}', 'application/json'), { code: 'FILE' });
   shareError = saveError = null;
+});
+
+test('a large file reaches the phone in parts that join without a gap', async () => {
+  calls.length = 0;
+  const text = Array.from({ length: 400000 }, (_, i) => String(i % 1000).padStart(10, '.')).join('');
+  await native.shareFile('photos.zip', text, 'application/zip');
+  assert.equal(files.get('CACHE/photos.zip'), text);
+  assert.deepEqual(calls, ['part', 'part', 'share file:///photos.zip']);
+});
+
+test('the app says which version it is on every call, and which phone it runs on', async t => {
+  assert.deepEqual(await native.aboutPhone(), { platform: 'android', version: '1.4', model: 'samsung SM-A155F', system: 'android 15 web view 131' });
+  const { call } = await import('../src/session.js');
+  t.mock.method(globalThis, 'fetch', async (url, { headers }) => { assert.equal(headers['X-App'], 'android/1.4'); return Response.json({ ok: 1 }); });
+  assert.deepEqual(await call('app'), { ok: 1 });
 });
 
 test('the second copy survives an interrupted write', async () => {

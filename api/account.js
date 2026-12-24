@@ -18,4 +18,4 @@ export default endpoint({
   },
   PATCH: async request => reply({ account: await changeAccount(request, await readJson(request)) }),
   async DELETE(request) { await removeAccount(request); return reply({ done: true }); }
-});
+}, { anyVersion: true }); // Leaving and deleting must work from every app that was ever installed.

@@ -1,11 +1,11 @@
 import { note, signedInAdmin } from '../server/accounts.js';
+import { databaseKey } from '../server/backup.js';
 import { endpoint, fault, invalid, readJson, reply } from '../server/http.js';
 import { redis, run, scripts } from '../server/redis.js';
 import { emptyState, mergeChanges } from '../src/store.js';
 import { allowedFields, validEntity, validId } from '../src/schema.js';
 import { fieldDateTime } from '../src/schedule.js';
 
-const databaseKey = 'khurs:workspace:v1';
 const stateLimit = 1024 * 1024;
 const fields = 'Бүртгэлийн талбаруудыг шалгана уу. Байршил, огноо болон утга хүчинтэй байх ёстой.';
 

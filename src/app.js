@@ -42,7 +42,14 @@ import { openFamilyReports } from "./field-report.js";
 import { openAccount, openSignIn } from "./account.js";
 import { forgetHome, leaveAccount } from "./home-sync.js";
 import { accountsReady, currentAccount, onAccountChange } from "./session.js";
-import { mountHouseholds, openTeam } from "./team.js";
+import { exportHomes, mountHouseholds, openTeam } from "./team.js";
+import { contactEmail } from "./contact.js";
+import { watchErrors } from "./errors.js";
+import { openReport } from "./report.js";
+import { mountTrial, trialOn, trialActions, switchTrial } from "./trial.js";
+import { checkUpdate } from "./update.js";
+
+watchErrors();
 
 const pages = {
   dashboard: ["Хяналтын самбар", "grid"],
@@ -51,9 +58,10 @@ const pages = {
   analysis: ["Давтан хэмжилт", "chart"],
   reminders: ["Сануулга", "bell"],
   households: ["Өрхүүд", "building"],
+  trial: ["BioScan туршилт", "camera"],
 };
-// Households are seen only by the team's signed-in admins.
-const openPages = () => Object.entries(pages).filter(([key]) => key !== "households" || isShared());
+// Households are seen only by the team's signed-in admins. The trial is turned on in the settings.
+const openPages = () => Object.entries(pages).filter(([key]) => key === "households" ? isShared() : key !== "trial" || trialOn());
 const seed = makeSeed();
 const updates =
   typeof BroadcastChannel === "function"
@@ -462,9 +470,13 @@ function render() {
     reminders: remindersPage,
     analysis: () => "",
     households: () => "",
+    trial: () => "",
   }[page]();
+  if (page === "trial")
+    cleanupView = mountTrial(main, pageHead("BioScan туршилт", "Сорьц бүрийн картын зураг, нөхцөл, лабораторийн дүнг нэг дор цуглуулна.",
+      action("trial-save", "Файлд хадгалах", "download", "button outline") + action("trial-join", "Файл нэгтгэх", "layers", "button outline") + action("trial-new", "Шинэ уншилт", "camera")));
   if (page === "households")
-    cleanupView = mountHouseholds(main, pageHead("Өрхүүд", "Апп дотроо нэвтэрсэн өрхүүдийн сүүлийн төлөв, тэмдэглэл."));
+    cleanupView = mountHouseholds(main, pageHead("Өрхүүд", "Апп дотроо нэвтэрсэн өрхүүдийн сүүлийн төлөв, тэмдэглэл.", action("homes-csv", "CSV татах", "download", "button outline")));
   if (page === "analysis")
     cleanupView = mountAnalysis(main, { state, onSite: siteDialog });
   if (page === "tests") updateTests();
@@ -622,9 +634,11 @@ function settings() {
     ${shared ? "" : `<div class="local-switch"><h3>${demo ? "Талбайн бодит бүртгэл" : "Жишээ өгөгдөл"}</h3><p class="sub">${demo ? "Хувийн орчинд өөрийн хяналтын цэг, уншилт, сануулгыг бүртгэнэ." : "Демо орчинд жишээ цэгүүдийн өгөгдлийг үзнэ."}</p><button id="switch-local" class="button outline">${demo ? "Миний бүртгэлийг нээх" : "Демо орчин нээх"}</button></div>`}
     ${!shared && !demo ? `<div class="local-switch"><h3>Бүртгэлийн нөөц хуулбар</h3><p class="sub">Цэг, тест, сануулгаа нэг файлд хадгалж, өөр төхөөрөмжид сэргээнэ.</p><button id="open-backup" class="button outline">${icon("download", 16)}Нөөцлөх, сэргээх</button></div>` : ""}
     <div class="local-switch"><h3>Өрхийн тайлан</h3><p class="sub">Өрхүүдээс ирсэн тайлангийн файлыг дүүргээр нэгтгэнэ.</p><button type="button" id="open-reports" class="button outline">${icon("clipboard", 16)}Тайлан нэгтгэх</button></div>
+    <div class="local-switch"><h3>BioScan туршилт</h3><p class="sub">Картын зураг, гэрэл, утас, лабораторийн дүнг хамт цуглуулах хэсгийг цэсэнд нэмнэ. Зураг энэ төхөөрөмжид хадгалагдана.</p><button type="button" class="button outline" id="trial-switch">${icon("camera", 16)}${trialOn() ? "Туршилтын хэсгийг нуух" : "Туршилтын хэсгийг нээх"}</button></div>
     ${shared ? '<button class="button outline" id="team-refresh">Багийн бүртгэлийг шинэчлэх</button>' : ""}
     ${accountsReady ? connection(shared) : ""}
-    <p class="sub"><a href="/privacy.html">Нууцлалын бодлого</a></p>`,
+    <p class="sub"><a href="/privacy.html">Нууцлалын бодлого</a></p>
+    ${contactEmail ? `<button type="button" class="button outline" id="report-problem">${icon("help", 16)}Асуудал мэдээлэх</button>` : ""}`,
     "settings",
   );
   dialog.querySelector("#switch-role").onclick = () => location.assign("/");
@@ -681,6 +695,17 @@ function settings() {
     const button = dialog.querySelector(id);
     if (button) button.onclick = () => run(button);
   };
+  on("#trial-switch", () => {
+    dialog.close();
+    const open = switchTrial();
+    // Changing the address draws the page. Without a change it is drawn here.
+    if (route() === "trial" || !open) render();
+    if (open) location.hash = "trial";
+  });
+  on("#report-problem", () => {
+    dialog.close();
+    openReport();
+  });
   on("#team-open", (button) => move(button, connectShared));
   on("#team-close", (button) => move(button, () => disconnectShared(seed)));
   on("#team-rights", async () => {
@@ -778,6 +803,8 @@ document.addEventListener("click", (e) => {
       csv: () => exportCsv(filteredTests(), state.sites)
         .then((done) => done && notify("CSV файлыг " + done + "."))
         .catch((error) => notify(error.message)),
+      ...trialActions,
+      "homes-csv": () => exportHomes().catch((error) => notify(error.message)),
       remind: async () => {
         const on = !remindersOn("field");
         try {
@@ -909,5 +936,6 @@ document.addEventListener("app:back", (event) => {
   else return;
   event.preventDefault();
 });
+checkUpdate();
 if (!inApp && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
